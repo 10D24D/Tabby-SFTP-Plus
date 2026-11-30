@@ -9,7 +9,6 @@ All notable changes to **tabby-sftp-plus** will be documented in this file.
 ### ✨ Added
 
 - **Hideable toolbar button** — A new setting hides the SFTP+ toolbar button; the panel still opens with the hotkey. On local terminals the 40px spacer above the prompt is removed as well, so the command line returns to the top row.
-
 - **Compare two files side by side** — Select one file in each pane and choose Compare files: paths, sizes, modification times and content digests are listed side by side with a same / different / cannot-compare verdict. Different sizes skip hashing; a missing digest never leads to a guess.
 - **Transfer reliability settings** — Automatic retry count, resume unfinished transfers after restart, three bandwidth modes (transfer / browse / smart) and automatic reconnect with an interval. All are off or unthrottled by default.
 - **Retries are fully visible** — The transfer log shows automatic attempts as N/M and flags an existing target on resume; manual retries confirm before overwriting, each retry state has its own label, and automatic resumes never interrupt with a dialog.
@@ -21,11 +20,18 @@ All notable changes to **tabby-sftp-plus** will be documented in this file.
 - **Cleaner editing and transfer records** — Opening a file no longer adds an edit-load entry and saving is logged as an upload; the log filter no longer offers legacy options and old entries display as upload / download; the address bar leaves the caret at the path end.
 - **Drag-out tips only when relevant** — The packed-ZIP notice moved from drag start to the moment files actually land on disk, so dragging inside the panel no longer reports a ZIP that was never made.
 - **Consistent conflict dialog buttons** — Cancel moves from the far left to the far right, matching the primary-action / cancel layout used by other dialogs; the button row is right-aligned while the batch-action row is unchanged.
+- **Panels no longer drift in small windows** — When the container is narrower than the minimum size it is clamped to the available width, so dragging, resizing and restoring the default never push the panel to the top-left corner; the default size aligns with the minimum and only the insufficient dimension shrinks when the window gets smaller.
+- **Transfer log dialog resizes smoothly** — A custom drag handle replaces native resize: dragging no longer stutters, there is a minimum width and height so it cannot collapse to a sliver, and the size is remembered; the dialog height stays constant whether the list is long or empty.
+- **Labels give way to navigation when compact** — In a narrow panel the top-bar buttons fold into the ⋯ menu and the connection label is hidden, then restored when widened; the connection picker keeps a usable entry in the top bar.
 
 ### 🐛 Fixed
 
 - **Downloading a growing log file** — Downloads snapshot the size recorded when the file was opened and stop once that many bytes are written, instead of failing when the file grows during the transfer.
 - **System open still available when the editor gives up** — When a file exceeds 5 MB or fails to load, the dialog keeps an Open in system action that downloads the original file to a temporary copy and launches the default application.
+- **Resize handle no longer misfires** — Clicking the handle without dragging no longer changes the panel size; temporary sizes in small windows are no longer saved and pollute other window sizes; maximize / restore now switch instantly instead of animating.
+- **Viewer and editor close buttons aligned** — The top-right close buttons now have the same red hover as other dialogs, minimize / maximize stay neutral, and the disabled state does not light up.
+- **Pin button no longer shows a false hint** — Pinning a top-bar item no longer pops up the "not enough space, switched to a single pane" layout notice.
+- **Transferring file names no longer truncated at 180px** — Names now fill the available panel width instead of being capped at 180px with ellipsis; narrow panels still truncate with a hover tooltip.
 
 ## [3.2.1] — 2026-11-20
 
