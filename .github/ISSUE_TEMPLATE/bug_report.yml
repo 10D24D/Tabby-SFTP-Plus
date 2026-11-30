@@ -1,6 +1,7 @@
 # 创建人: DD1024z + Composer; 创建时间: 2026-09-18
-# 修改人: DD1024z + Deepseek-V4.1-Flash; 修改时间: 2026-09-29 — 「复现步骤」与「实际现象」合并为一个
-#   字段（id: steps_actual），表单只保留「期望结果」；字段 id 变更须同步 bug_report_en.yml
+# 修改人: DD1024z + Hy4 flash; 修改时间: 2026-11-25 — 新增「先确认最新版」提示与必选确认项
+#   （id: version_check），字段 id 变更须同步 bug_report_en.yml；此前 2026-09-29 —
+#   「复现步骤」与「实际现象」合并为一个字段（id: steps_actual），表单只保留「期望结果」
 name: 缺陷报告
 description: 报告 Bug（请尽量填全环境与复现步骤）
 title: "[Bug]: "
@@ -10,6 +11,8 @@ body:
     attributes:
       value: |
         感谢反馈！请尽量提供完整信息，方便快速定位问题。
+
+        > **提交前请先确认版本**：同类问题可能已在新版修复。请对照 [npm 最新版](https://www.npmjs.com/package/tabby-sftp-plus) 升级后复现；若确实在用旧版本，请在下方说明原因。
 
   - type: input
     id: os_version
@@ -33,8 +36,19 @@ body:
     id: sftp_plus_version
     attributes:
       label: SFTP+ 插件版本信息
-      description: 可在插件列表或 package.json / 发布页查看已安装版本
+      description: 可在插件列表或 package.json / 发布页查看；请对照 npm 最新版确认是否为旧版本
       placeholder: 0.x.x
+    validations:
+      required: true
+
+  - type: dropdown
+    id: version_check
+    attributes:
+      label: 版本确认
+      description: 提交前请先对照 npm 最新版（见顶部链接）升级验证
+      options:
+        - 已升级到最新版，问题仍可复现
+        - 仍在使用旧版本（原因见下方）
     validations:
       required: true
 

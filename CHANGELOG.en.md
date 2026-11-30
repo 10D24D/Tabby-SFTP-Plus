@@ -4,6 +4,29 @@ All notable changes to **tabby-sftp-plus** will be documented in this file.
 
 **[中文](https://github.com/10D24D/Tabby-SFTP-Plus/blob/main/CHANGELOG.md) | English**
 
+## [3.3.0] — 2026-11-30
+
+### ✨ Added
+
+- **Hideable toolbar button** — A new setting hides the SFTP+ toolbar button; the panel still opens with the hotkey. On local terminals the 40px spacer above the prompt is removed as well, so the command line returns to the top row.
+
+- **Compare two files side by side** — Select one file in each pane and choose Compare files: paths, sizes, modification times and content digests are listed side by side with a same / different / cannot-compare verdict. Different sizes skip hashing; a missing digest never leads to a guess.
+- **Transfer reliability settings** — Automatic retry count, resume unfinished transfers after restart, three bandwidth modes (transfer / browse / smart) and automatic reconnect with an interval. All are off or unthrottled by default.
+- **Retries are fully visible** — The transfer log shows automatic attempts as N/M and flags an existing target on resume; manual retries confirm before overwriting, each retry state has its own label, and automatic resumes never interrupt with a dialog.
+- **Delete individual log entries** — Transfer history entries can be removed one by one; the Clear button counts the active filter scope instead of being wrongly disabled, and the delete menu item uses readable text on a transparent background.
+- **More accurate progress and speed** — Folder transfers show a file-count percentage alongside bytes, so thousands of small files no longer appear stuck near zero; total speed is shown, and speed / ETA catch up to the real value much sooner.
+
+### 🎨 Improved
+
+- **Cleaner editing and transfer records** — Opening a file no longer adds an edit-load entry and saving is logged as an upload; the log filter no longer offers legacy options and old entries display as upload / download; the address bar leaves the caret at the path end.
+- **Drag-out tips only when relevant** — The packed-ZIP notice moved from drag start to the moment files actually land on disk, so dragging inside the panel no longer reports a ZIP that was never made.
+- **Consistent conflict dialog buttons** — Cancel moves from the far left to the far right, matching the primary-action / cancel layout used by other dialogs; the button row is right-aligned while the batch-action row is unchanged.
+
+### 🐛 Fixed
+
+- **Downloading a growing log file** — Downloads snapshot the size recorded when the file was opened and stop once that many bytes are written, instead of failing when the file grows during the transfer.
+- **System open still available when the editor gives up** — When a file exceeds 5 MB or fails to load, the dialog keeps an Open in system action that downloads the original file to a temporary copy and launches the default application.
+
 ## [3.2.1] — 2026-11-20
 
 ### 🐛 Fixed

@@ -4,6 +4,29 @@ All notable changes to **tabby-sftp-plus** will be documented in this file.
 
 **中文 | [English](https://github.com/10D24D/Tabby-SFTP-Plus/blob/main/CHANGELOG.en.md)**
 
+## [3.3.0] — 2026-11-30
+
+### ✨ 新增
+
+- **工具栏按钮可隐藏** — 设置页新增「隐藏 SFTP+ 工具栏按钮」，关闭入口后仍可用快捷键打开面板；本地终端隐藏时一并移除命令行上方的 40px 占位空行，命令行回到顶行。
+
+- **双栏文件比对** — 两栏各选一个文件后右键「比对文件」，逐项列出路径、大小、修改时间和内容摘要，并给出相同 / 不同 / 无法比对的结论；大小不同直接判定，拿不到摘要时不做猜测。
+- **传输可靠性设置** — 新增失败自动重试次数、重启后恢复未完成的队列、传输优先 / 浏览优先 / 智能三档带宽模式，以及断线自动重连与间隔；四项均默认关闭或零节流，按需开启。
+- **失败重试全程可见** — 传输记录标注「自动重试 N/M 次」与目标已存在的续传提示，手动重试前先确认覆盖，重试中 / 已重试成功 / 失败各有独立状态，同一目标的自动续传不弹框打断。
+- **传输记录可逐条清理** — 记录支持单条删除，「全部连接」筛选下清除按钮按所选范围计数不再误禁用，右键删除项改为亮字透明底，不再红底红字看不清。
+- **传输进度与速度更准** — 文件夹任务同时显示文件数百分比，大量小文件不再只显示极低百分比；传输记录显示总速度，速度与剩余时间首次采样更快跟上真实值。
+
+### 🎨 改进
+
+- **编辑与传输记账更干净** — 打开文件不再产生「编辑加载」记录，保存按「上传」记账；筛选下拉移除旧选项，历史记录统一显示为上传 / 下载；点地址栏切输入时光标落在路径末尾。
+- **拖出提示只在该弹时弹** — 「已打包 ZIP」提示从拖拽开始挪到真正落盘时，面板内拖拽上传不再误报。
+- **冲突框按钮顺序统一** — 「取消」从最左挪到最右垫底，与主操作 / 取消的对话框惯例一致；按钮行改为右对齐，批量操作行不变。
+
+### 🐛 修复
+
+- **持续写入的日志也能下载** — 按打开时记录的大小取快照，写满即收尾，不再因下载期间文件增长报超出声明大小而失败。
+- **编辑器超限也能在系统打开** — 超过 5 MB / 加载失败时底栏保留「在系统中打开」，按原文件来源下载到临时目录交系统默认程序，不再只能看着错误提示。
+
 ## [3.2.1] — 2026-11-20
 
 ### 🐛 修复
@@ -520,40 +543,6 @@ All notable changes to **tabby-sftp-plus** will be documented in this file.
 
 - **提取公共模块** — `tabby-plugin-common/` 抽取公用工具函数（`theme.ts`、`utils.ts`）
 - **代码清理** — 移除废弃的 Python 脚本（`restore_settings.py`、`update_decorator_minimize.py`、`update_settings_layout.py`）
-
-### 📦 完整文件变更
-
-<details>
-<summary>展开查看（与 v1.0.0 相比）</summary>
-
-```
-A  README.en.md
-A  assets/SFTP-Plus_UI_Config.png
-A  assets/SFTP-Plus_UI_Panel.png
-A  tabby-plugin-common/src/index.ts
-A  tabby-plugin-common/src/theme.ts
-A  tabby-plugin-common/src/utils.ts
-M  .gitignore
-M  README.md
-M  package.json
-M  src/index.ts
-M  src/sftp-bookmarks.service.ts
-M  src/sftp-config-provider.ts
-M  src/sftp-floating-panel.component.ts
-M  src/sftp-i18n.service.ts
-M  src/sftp-settings.component.ts
-M  src/sftp-terminal-decorator.ts
-M  src/sftp-transfer-log.service.ts
-M  src/sftp.service.ts
-M  src/tabby-shims.d.ts
-M  tsconfig.json
-M  webpack.config.js
-D  restore_settings.py
-D  update_decorator_minimize.py
-D  update_settings_layout.py
-```
-
-</details>
 
 ---
 
