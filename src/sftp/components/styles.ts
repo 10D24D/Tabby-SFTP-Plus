@@ -1,6 +1,8 @@
 /** SFTP+ 面板样式（合并自 panel-main-styles + file-dialog-shared-styles）
- * @修改人：DD1024z + Hy4
- * @修改时间：2026-11-13 — 新增 .sftp-root.no-full-row-select .pane-list .entry 规则：
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-26 — .file-dialog-win-close:hover:not(:disabled) 红色 hover，
+ *              对齐其它对话框 .dialog-close（最小化/最大化按钮仍中性灰）。
+ *              2026-11-13 — 新增 .sftp-root.no-full-row-select .pane-list .entry 规则：
  *              同日追加（用户复审）：收窄规则改用 :not(.header) 让真表头保持整行（右侧空白可呼出
  *              表头右键菜单），分组头用第二条选择器拉回；另加 no-header-border 规则把表头底线
  *              设为 transparent（保留 2px 占位，内容不跳）。
@@ -674,6 +676,32 @@ export const SFTP_PANEL_STYLES = `
     .sftp-root .top-actions .btn-transfer-log.active:hover {
       background: var(--_hover);
     }
+    /* ★ 2026-11-23：传输记录按钮状态指示（优先级：呼吸灯 > 红色失败 > 绿色完成） */
+    .sftp-root .top-actions .btn-transfer-log.has-active-transfers {
+      animation: pulse-blue 2s ease-in-out infinite !important;
+      /* ★ 强制覆盖所有 opacity 规则，让呼吸灯生效 */
+      opacity: 1 !important;  /* 初始值，动画会覆盖 */
+    }
+    @keyframes pulse-blue {
+      0%, 100% { 
+        opacity: 1 !important; 
+        box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7) !important; 
+      }
+      50% { 
+        opacity: 0.6 !important;  /* 降低到 0.6 让效果更明显 */
+        box-shadow: 0 0 0 8px rgba(59, 130, 246, 0) !important; 
+      }
+    }
+    /* ★ 2026-11-23：全部成功完成 - 绿色常亮（用户点击后才消失） */
+    .btn-transfer-log.all-completed {
+      background: linear-gradient(90deg, #22c55e, #16a34a) !important;
+      color: white !important;
+    }
+    /* ★ 2026-11-23：有失败任务 - 红色常亮（优先级高于绿色） */
+    .btn-transfer-log.has-failed-transfers {
+      background: linear-gradient(90deg, #ef4444, #dc2626) !important;
+      color: white !important;
+    }
     .sftp-root .top-actions .btn-minimize,
     .sftp-root .top-actions .btn-close {
       display: inline-flex;
@@ -902,6 +930,8 @@ export const SFTP_PANEL_STYLES = `
     }
     .sftp-root .path-clear-btn:hover { opacity: 1; background: var(--_hover); }
     .sftp-root .path-clear-btn:disabled { opacity: 0.3; cursor: default; background: transparent; }
+    /* ★ 2026-11-23：同上 —— 防宿主全局 svg 尺寸规则把清空 × 图标放大 */
+    .sftp-root .path-clear-btn svg { width: 11px; height: 11px; display: block; }
     .sftp-root .path-input {
       flex: 1; min-width: 40px; padding: 3px 25px 3px 6px; border-radius: 4px;
       border: 1px solid var(--_border);
@@ -975,6 +1005,11 @@ export const SFTP_PANEL_STYLES = `
       border: none; border-radius: 3px; background: transparent;
       color: var(--_text); opacity: 0.55; cursor: pointer;
     }
+    /* ★ 2026-11-23：显式尺寸约束 —— 宿主 Tabby 存在全局 svg 尺寸规则（宽高 19px，
+       懒加载注入、偶发出现），会压过 svg 的 width/height HTML 属性（presentation
+       attribute 优先级低于任何 CSS 规则），把 ✎ / × 等图标从 11px 撑大到 19px。
+       本规则特异性 (0,3,1) 恒胜宿主裸 svg 选择器 (0,0,1)。 */
+    .sftp-root .path-edit-btn svg { width: 11px; height: 11px; display: block; }
     .sftp-root .path-edit-btn:hover { opacity: 1; background: var(--_hover); }
     .sftp-root .path-edit-btn:disabled { opacity: 0.3; cursor: default; background: transparent; }
     /* 「›」层级下拉：fixed + z-index 70（「下拉」档，内容 5~20 < 下拉 60 < 书签 90） */
@@ -1111,6 +1146,8 @@ export const SFTP_PANEL_STYLES = `
       box-shadow: none !important;
       -webkit-tap-highlight-color: transparent;
     }
+    /* ★ 2026-11-23：同上 —— 防宿主全局 svg 尺寸规则把过滤行 ✓ / × 图标放大 */
+    .sftp-root .filter-btn svg { width: 13px; height: 13px; display: block; }
     .sftp-root .pane-actions button {
       padding: 2px 5px; border-radius: 4px;
       border: none;
@@ -1124,7 +1161,7 @@ export const SFTP_PANEL_STYLES = `
     .sftp-root .pane-actions .bm-btn:hover { background: var(--_hover); }
     .sftp-root .pane-actions .bm-btn.active { background: var(--_hover); color: var(--_primary); }
     .sftp-root .pane-actions .icon-btn { font-size: 14px; min-width: 26px; text-align: center; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    .sftp-root .pane-actions .icon-btn svg { display: block; flex-shrink: 0; }
+    .sftp-root .pane-actions .icon-btn svg { width: 16px; height: 16px; display: block; flex-shrink: 0; }
     .sftp-root .pane-actions .toggle-btn { min-width: 26px; padding: 2px 6px; }
     .sftp-root .pane-actions .toggle-btn.active { background: var(--_hover); }
 
@@ -1971,6 +2008,13 @@ export const FILE_DIALOG_SHARED_STYLES = `
   .file-dialog-win-btn:hover { background: var(--_hover); }
   .file-dialog-win-btn:disabled { opacity: 0.45; cursor: default; }
   .file-dialog-win-btn:disabled:hover { background: transparent; }
+  /* ★ 2026-11-26（Hy4 flash）：查看器/编辑器右上角「关闭」与其他对话框 .dialog-close 对齐 ——
+     红色 hover（含图标变色）。⛔ 只加在关闭按钮上，最小化/最大化保持中性灰 hover。
+     特异性 (0,2,0) 且放在 :disabled:hover 之后 ⇒ saving 中禁用态仍不亮红。 */
+  .file-dialog-win-btn.file-dialog-win-close:hover:not(:disabled) {
+    background: rgba(244, 67, 54, 0.12);
+    color: #f44336;
+  }
   .file-dialog-win-btn svg {
     width: 12px; height: 12px;
     display: block;

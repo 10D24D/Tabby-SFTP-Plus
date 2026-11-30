@@ -3,7 +3,10 @@
  * 创建人：DD1024z + Hy3
  * 创建时间：2026-07-16
  * 修改人：DD1024z + Hy4
- * 修改时间：2026-11-09 — getLogFileName 优先读 displayName：多选拖出打包时一条记录对应一个
+ * 修改时间：2026-11-24 — 新增批量入队自然序辅助：compareNamesNatural / pathBaseName /
+ *             sortedByNameNatural / sortedPathsByNameNatural（localeCompare numeric:true），
+ *             供各批量入口（右键上传/下载、拖拽、目录递归）统一排序后入队。
+ *              2026-11-09 — getLogFileName 优先读 displayName：多选拖出打包时一条记录对应一个
  *             源文件，不能再一律取 localPath 的 basename（会让 N 行都显示同一个 ZIP 名）。
  *              2026-09-21 — 第六轮审计修复：formatSize 对负值「大小未知」哨兵返回空串（不显示 "-1 B"）
  *              2026-09-20 — issue #23：查看器改虚拟滚动，移除 VIEW_TEXT_RENDER_MAX_CHARS 截断常量
@@ -384,6 +387,34 @@ export function sortRemoteEntries(
     if (sortBy === 'birthtime') return ((a.modified?.getTime() ?? 0) - (b.modified?.getTime() ?? 0)) * (asc ? 1 : -1)
     return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) * (asc ? 1 : -1)
   })
+}
+
+/**
+ * ★ 2026-11-24 修复（修改人：DD1024z）：批量传输入队顺序与「用户点选顺序」解耦。
+ *
+ *   多选/框选/拖拽的选中顺序是随意的（框选方向不同、逐个点选时乱序），此前该顺序
+ *   原样成为入队顺序 ⇒ 队列与传输记录里分卷文件（tiles18.tar.001~083）显得像是
+ *   「随机跳」。现在各批量入口（右键上传/下载、端点直传、拖拽、目录递归）统一按
+ *   **文件名自然序**（numeric:true）排序后入队，顺序恒定、且与客户端语言环境无关。
+ */
+export function compareNamesNatural(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+}
+
+/** 路径 basename（兼容 POSIX '/' 与 Windows '\'），用于按文件名排序 OS 拖入的绝对路径 */
+export function pathBaseName(p: string): string {
+  const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'))
+  return i >= 0 ? p.slice(i + 1) : p
+}
+
+/** 返回按 name 自然序排序后的副本（不修改原数组，避免扰动面板的选中顺序） */
+export function sortedByNameNatural<T extends { name?: string }>(entries: T[]): T[] {
+  return [...entries].sort((a, b) => compareNamesNatural(a.name || '', b.name || ''))
+}
+
+/** 返回按路径 basename 自然序排序后的副本（OS 拖入的字符串路径） */
+export function sortedPathsByNameNatural(paths: string[]): string[] {
+  return [...paths].sort((a, b) => compareNamesNatural(pathBaseName(a), pathBaseName(b)))
 }
 
 /**

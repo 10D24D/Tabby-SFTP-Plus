@@ -15,11 +15,14 @@
  *        内容都完整落盘。
  *   ⚠ 绑定成功时 console 会出现 `[sftp-plus] [SFTP+] …` 的双标记（前者是 Tabby ConsoleLogger
  *   自动加的 scope 名），属预期；log.txt 里只有 `[SFTP+]`。
+ *   ★ 2026-11-23：新增独立日志文件 `%APPDATA%/Tabby/sftp-plus.log`，不与其他插件混杂。
+ *     同时保留 Tabby log.txt 输出（向后兼容），但优先使用独立文件。
  * 创建人：DD1024z + Composer
  * 创建时间：2026-07-25
  * 修改人：DD1024z + Deepseek-V4.1-Flash
- * 修改时间：2026-09-30
+ * 修改时间：2026-11-23
  * 修改情况：
+ *   - 2026-11-23 (DD1024z)：新增独立日志文件 sftp-plus.log，避免与 Tabby 主日志混杂
  *   - 2026-09-30 (Deepseek-V4.1-Flash)：统一 `[SFTP+]` 行首前缀；多参合并为单参落盘（避免宿主
  *     winston 的 splat 摊平/丢参）；Error 单行化并带上 code/errno/syscall/path 与栈顶两帧。
  */
@@ -32,6 +35,44 @@ export interface SftpLoggerLike {
   warn(...args: any[]): void
   error(...args: any[]): void
   log(...args: any[]): void
+}
+
+/** ★ 2026-11-23：独立日志文件路径（%APPDATA%/Tabby/sftp-plus.log） */
+let SFTP_PLUS_LOG_PATH: string | null = null
+/** 独立日志文件的 WriteStream */
+let sftpLogStream: any = null
+
+/** 初始化独立日志文件路径 */
+function initSftpLogPath(): void {
+  if (SFTP_PLUS_LOG_PATH) return // 已初始化
+  try {
+    // 动态导入 Node.js 模块（避免浏览器环境报错）
+    const os = require('os')
+    const path = require('path')
+    const fs = require('fs')
+    
+    const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
+    const tabbyDir = path.join(appData, 'Tabby')
+    SFTP_PLUS_LOG_PATH = path.join(tabbyDir, 'sftp-plus.log')
+    
+    // 确保目录存在
+    if (!fs.existsSync(tabbyDir)) {
+      fs.mkdirSync(tabbyDir, { recursive: true })
+    }
+    
+    // 创建追加模式的 WriteStream
+    sftpLogStream = fs.createWriteStream(SFTP_PLUS_LOG_PATH, { flags: 'a', encoding: 'utf8' })
+    
+    // 写入启动标记
+    const timestamp = new Date().toISOString()
+    sftpLogStream.write(`\n${'='.repeat(80)}\n`)
+    sftpLogStream.write(`${PREFIX} SFTP+ Plugin Started at ${timestamp}\n`)
+    sftpLogStream.write(`${'='.repeat(80)}\n\n`)
+  } catch (e) {
+    // 初始化失败不影响主流程，回退到 Tabby log.txt
+    console.warn('[SFTP+] Failed to init independent log file:', e)
+    SFTP_PLUS_LOG_PATH = null
+  }
 }
 
 /** Tabby LogService.create 返回的最小形状 */
@@ -110,7 +151,19 @@ function formatArgs(args: any[]): string {
 function consoleFallback(level: SftpLogLevel, args: any[]): void {
   const fn = (console as any)[level] || console.log
   // 回退路径没有宿主 scope 参与，前缀完全由 formatArgs 提供
-  fn.call(console, formatArgs(args))
+  const line = formatArgs(args)
+  fn.call(console, line)
+  
+  // ★ 2026-11-23：同时写入独立日志文件
+  try {
+    initSftpLogPath()
+    if (sftpLogStream && !sftpLogStream.destroyed) {
+      const timestamp = new Date().toISOString()
+      sftpLogStream.write(`[${timestamp}] ${line}\n`)
+    }
+  } catch {
+    // 写入失败不影响主流程
+  }
 }
 
 let bound: SftpLoggerLike | null = null
@@ -138,6 +191,18 @@ export function bindSftpLogger(logService: TabbyLogServiceLike | null | undefine
     //   宿主 winston 只把首参当 message，多参会被 splat 摊平成对象属性甚至整段丢失。
     const wrap = (level: SftpLogLevel) => (...args: any[]): void => {
       const line = formatArgs(args)
+      
+      // ★ 2026-11-23：同时写入独立日志文件
+      try {
+        initSftpLogPath()
+        if (sftpLogStream && !sftpLogStream.destroyed) {
+          const timestamp = new Date().toISOString()
+          sftpLogStream.write(`[${timestamp}] ${line}\n`)
+        }
+      } catch {
+        // 写入失败不影响主流程
+      }
+      
       const fn = (l as Record<string, unknown>)[level]
       if (typeof fn === 'function') {
         try {
@@ -168,4 +233,9 @@ export const log: SftpLoggerLike = {
   warn: (...args) => getImpl().warn(...args),
   error: (...args) => getImpl().error(...args),
   log: (...args) => getImpl().log(...args),
+}
+
+/** ★ 2026-11-23：获取独立日志文件路径（供设置页显示） */
+export function getSftpLogPath(): string | null {
+  return SFTP_PLUS_LOG_PATH
 }

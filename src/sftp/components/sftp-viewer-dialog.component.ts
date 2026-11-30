@@ -2,8 +2,10 @@
  * SFTP+ 远程文件查看对话框（文本 / 图片）
  * @创建人：DD1024z + Hy3
  * @创建时间：2026-08-05
- * @修改人：DD1024z + Deepseek-V4.1-Flash
- * @修改时间：2026-10-23 — 底栏「在系统中打开」旁新增「在系统中编辑」（@Input showEditInSystem /
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-26 — 右上角关闭按钮加 file-dialog-win-close 类，与其他对话框
+ *              .dialog-close 对齐红色 hover（最小化/最大化保持中性灰、disabled 不亮红）。
+ *              2026-10-23 — 底栏「在系统中打开」旁新增「在系统中编辑」（@Input showEditInSystem /
  *              @Output editInSystem）：点击后由面板把查看器就地切成编辑器，并用系统默认程序打开同一份
  *              本地副本；只在文本模式且该类型可编辑时出现（判据在 controller 的 viewerShowEditInSystem）。
  *              2026-10-19 — 全量审计「对话框/查看器细节」三项：
@@ -151,7 +153,7 @@ function hasSelectionInside(root: HTMLElement | null | undefined): boolean {
            (wheel)="onOverlayWheel($event)" (click)="onOverlayClick($event)"
            (keydown)="onOverlayKeydown($event)">
       <div class="dialog file-dialog-shell" [class.is-maximized]="maximized">
-        <div class="dialog-title">
+        <div class="dialog-title" (dblclick)="toggleMaximize()">
           <!-- ★ 2026-11-20（Deepseek-V4.1-Flash）：标题同样只留文件名，去掉「查看 — 」前缀（与编辑窗一致） -->
           <span class="file-dialog-title">{{ fileName }}</span>
           <div class="file-dialog-window-btns">
@@ -168,7 +170,8 @@ function hasSelectionInside(root: HTMLElement | null | undefined): boolean {
                 <path d="M3.75 1.5H10.5V8.25"/>
               </svg>
             </button>
-            <button type="button" class="file-dialog-win-btn"
+            <!-- ★ 2026-11-26（Hy4 flash）：关闭按钮专用类 —— 与其他对话框 .dialog-close 对齐红色 hover -->
+            <button type="button" class="file-dialog-win-btn file-dialog-win-close"
               (click)="close.emit()" [title]="i18n.t('app.close')">
               <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
                 <path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/>
@@ -934,14 +937,22 @@ export class SftpViewerDialogComponent implements OnChanges, OnDestroy, AfterVie
   toggleMaximize(): void {
     this.maximized = !this.maximized
     SftpViewerDialogComponent.saveMaximized(this.maximized)
-    // ★ 2026-10-19 P2-17：登记句柄（连点最大化时先撤掉上一枚，销毁时由 ngOnDestroy 清）
-    if (this._maximizeSettleTimer != null) { clearTimeout(this._maximizeSettleTimer); this._maximizeSettleTimer = null }
-    this._maximizeSettleTimer = setTimeout(() => {
-      this._maximizeSettleTimer = null
-      // 最大化同时改变高度与宽度 ⇒ 换行开启时须重排切行
-      if (this.wordWrap) this._reflowRowsKeepAnchor()
-      else this._syncVisibleWindow(true)
-    }, 0)
+    // ★ 2026-11-23：强制立即更新 DOM，避免双击后需点击其他地方才生效
+    //   1. markForCheck() + detectChanges() 触发 Angular 变更检测
+    //   2. 直接操作 DOM 确保 .is-maximized 类立即生效（不等待 Angular）
+    this.cdr.markForCheck()
+    this.cdr.detectChanges()
+    // 直接切换根元素的 class，确保立即生效
+    if (this.overlayEl) {
+      const shell = this.overlayEl.nativeElement.querySelector('.file-dialog-shell')
+      if (shell) {
+        if (this.maximized) shell.classList.add('is-maximized')
+        else shell.classList.remove('is-maximized')
+      }
+    }
+    // 最大化同时改变高度与宽度 ⇒ 换行开启时须重排切行
+    if (this.wordWrap) this._reflowRowsKeepAnchor()
+    else this._syncVisibleWindow(true)
   }
 
   @HostListener('document:keydown', ['$event'])

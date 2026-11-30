@@ -4,8 +4,97 @@
  *   双栏文件管理器（本地↔远程）、书签、传输日志、拖拽传输
  * @创建人：DD1024z + Claude
  * @创建时间：2026-06-21
- * @修改人：DD1024z + Hy4
- * @修改时间：2026-11-13 — 整行选中开关：根元素按 fullRowSelection 挂 no-full-row-select 类，
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-26 — 同日第八追加（用户「只调窗口宽度，面板高度也变了」）：
+ *              _computeFollowGeom 两维**独立**判断保底 —— 原来只要一维不足就把两维都压成
+ *              保底 px（宽 420 + 高 240），导致只拖窄宽度时高度也缩到 240px。现在只压
+ *              不足的那一维，另一维保持原百分比（left/top 同理）。
+ *              同日第七追加（用户「大窗口设默认、窗口变小又出问题」）：
+ *              跟随窗口模式下 window resize 重算几何 —— 判据是「百分比换算出的像素」是否
+ *              < 最小尺寸（不是容器本身）；过小时临时套 px 保底（min(最小,容器)+靠左），
+ *              窗口放大后凭 _followGeomIntent 恢复原百分比。intent 在套用默认/初始恢复/
+ *              拖拽归一化/最大化还原时重建，转 px（用户接管）时清空。不写配置。
+ *              同日第六追加（用户「默认的对齐最小宽度吧」）：新增
+ *              _defaultGeomAlignedToMin —— 容器装不下 _geomMinW/H 时，出厂/自定义默认几何
+ *              直接按 100%（left/top 归零）铺满；大窗口保持 96%×94%。
+ *              「还原默认」与「初始恢复百分比几何」两处同口径调用，消除「还原后 96%、
+ *              点手柄被 clamp 撑到 100%」的落差。只影响套用默认值那一刻，不写配置。
+ *              同日第五追加：点右下角缩放手柄（未拖）面板就变大 —— 缩放分支原来
+ *              没有移动阈值，鼠标微动即进 clamp；小窗口容器宽 < _geomMinW(420) 时把 96% 面板
+ *              直接撑到容器宽。加 4px 阈值（与移动分支同口径），未过前不写任何几何。
+ *              同日第四追加（用户纠正）：紧凑态隐藏的是 pane 工具栏的**连接标识**
+ *              （label = 🌐 远程 ▾），不是 filter/bookmark/hidden —— 上一版理解错了，本版恢复那三项。
+ *              _paneLabelVisible 同步考虑紧凑态，让 paneToolbar 模式下顶栏连接分段兜底为可点入口。
+ *              同日第三追加：图钉「固定/取消固定」误弹「面板过窄且过矮，
+ *              已临时改为单栏」—— 根因是图钉广播通用 settings-changed，面板 handler 无条件
+ *              force 弹布局提示。改为事件带 detail.topBarOnly，handler 据此跳过布局重算与提示
+ *              （其它配置照常重载），设置页 handler 不读 detail 故兼容。
+ *              同日复审追加：① 拖拽移动分支上界也改 Math.max(0,...)
+ *              （上一轮只改了三处 clamp、漏了这里，窗口极小时面板仍飘出左上角）；
+ *              ② 极小容器（<geomMin）跳过几何持久化，避免小窗口的临时尺寸被记成 ~100%
+ *              百分比后在大窗口铺满（「最大化也变大」）；③ compactToolbarHidden getter
+ *              在紧凑态隐藏 pane 工具栏的 filter/bookmark/hidden 三个标识按钮。
+ *              首条：Tabby 最小窗口适配 —— 几何钳制改为「最小值不超过父容器」，
+ *              修窗口不足 420px 时面板被撑出容器、left 上界变负导致「拖一下面板飘了」；
+ *              ② 面板 body <620px 时顶栏按钮自动收进 ⋯（_topBarAutoCompact，纯视图态不改用户配置），
+ *              修小面板右上角按钮重叠。
+ *              2026-11-25 — 同日第四追加：修「拖文件上传却提示已打包 ZIP」误报 ——
+ *              _setDragDownloadUrl 的打包提示从 dragstart 同步分支挪进 startLog
+ *              （onServeStart：系统真的来 GET 端点、文件要落盘时才触发）。
+ *              同日第三追加：修「全部连接」筛选下清除按钮误禁用 ——
+ *              transferLogClearableCount 与 clearLog 快照改为跟随 _logFilterProfileName
+ *              （全部连接 = undefined），所见即所清；await 后按快照复核，不读会变的 getter。
+ *              上一条：编辑器保存改记普通 upload，删掉已无调用方的
+ *              _logEditorTransfer 实现并收窄 _doUpload 的 logOperation 类型。
+ *              首条：重试冲突提示 + 标识统一：手动重试 _handleRetryTransfer 改 async，
+ *              发起前走 checkUploadConflict 并弹面板内确认框；runtime host 接 isUploadTargetConflict；
+ *              日志状态图标在 retryResult=success 时也显 ✓（原来绿标与红 ✗ 并存）。
+ *              2026-11-24 — ★ 重启后继续排队传输任务（用户原话：「队列中的传输任务，是否支持下次重启 Tabby
+ *              后继续呢？也许要增加多一个配置？『重启后继续传输任务』？」）：
+ *              ① 新增配置 transferResumeQueueOnRestart（默认**关**，重启后自动发起真实传输有外部影响）；
+ *              ② 排队清单持久化到 localStorage `sftp-plus-queued-transfers.<hostKey>`（按连接分槽，
+ *              上限 200 条，外部数据逐项判型）——只存「尚未开始传」的条目；已开始传的仍记「中断」不续传；
+ *              ③ 写入时机：入队 / 出队 / 取消排队条目 / ngOnDestroy 前 / beforeunload；
+ *              ④ 恢复时机：connect / reconnect / 心跳自愈成功后（读取即清空，幂等，同目标去重）；
+ *              ⑤ 单文件走 exact 路径恢复原落点，目录走目录分支；_streamUploadOne 新增 forceLocal 尾参，
+ *              防止左栏是远程端点时把「本机→远程」的排队项误走 r2r；
+ *              ⑥ 用户确认关闭面板 = 明确放弃（清清单），ngOnDestroy 的被动销毁 = 保留清单；
+ *              ⑦ clearTransfers 必须连同 _upQueue/_dlQueue 一起清空并逐个 finish 释放 Promise ——
+ *              旧实现只清 transfers，残留队列会在下一次 pump 时「复活」，与清单恢复出来的
+ *              同一条任务形成双份传输（清 transfers 后按目标去重拦不住）；
+ *              ⑧ _readBehaviorConfig 读完开关后补一次恢复：ngOnInit 里自动 connect 发生在读配置之前，
+ *              否则「重启后自动连上」这条最常见路径会因开关仍是初始 false 而跳过恢复。
+ *              2026-11-24 — ★ 上传/下载并发数「名不副实」修复（用户反馈：并发设 3 却能同时传 4 个）：
+ *              ① 根因：`_uploadConcurrency` 只约束**经过队列**（_upQueue/_dlQueue）的多选/拖拽任务；
+ *              重试、粘贴上传、编辑器保存回传、拖出到系统等直传入口直接调 _doUpload/_doDownload，
+ *              不认队列 ⇒ 「3 个队列任务 + 1 个直传」= 4 条流并发。
+ *              ② 修复：新增全局闸门 _upGate/_dlGate（ConcurrencyLimiter，上限 = 设置值，随改随生效）
+ *              包住 4 个叶子方法 _doUpload/_doUploadRaw/_doDownload/_doDownloadRaw —— 任何入口
+ *              都得先拿槽，真实并发恒等于设置值；只包叶子不包递归入口，不引入 hold-and-wait 死锁。
+ *              ③ 失败重试改走队列入口（_streamUploadOne/_streamDownloadOne 新增「精确目标」尾参与
+ *              boolean 回传）：超过并发数时在传输列表显示「排队中」，不再默默躲进闸门等待；
+ *              精确目标保证冲突改名后的记录（xxx (2).tar）重试仍传回原路径。
+ *              2026-11-24 — ① 传输记录「全部连接」筛选修复：对话框选项 value 为空串（falsy），
+ *              此前 `logFilterProfile || profile.name` 会把空串 fallback 成当前连接名，
+ *              选「全部连接」实际仍按当前连接过滤；新增 _logFilterProfileName getter，
+ *              filteredTransferLogs 与 transferLogTotalCount 共用同一口径（「共 N 条」与
+ *              列表一致）。② 批量入队顺序与点选顺序解耦：ctxUpload/ctxDownload/ctxDownloadTo/
+ *              _ctxTransferToPeer 入队前按文件名自然序排序（sortedByNameNatural，
+ *              同 drop.ts / transfer-ops.ts），分卷文件不再随选择顺序乱序入队。
+ *              ③ 传输记录面板打开时默认按「当前连接」筛选（用户诉求：优先看当前连接的记录）：
+ *              toggleTransferLog 打开分支调 _defaultLogFilterProfile——当前连接名下有归属
+ *              记录才用该连接，否则回退「全部连接」（避免新连接首次打开空白、且下拉无匹配项）。
+ *              2026-11-24 — 传输记录失败重试：_handleRetryTransfer 接对话框 retryTransfer
+ *              事件，仅 upload/download（含 edit-*）方向放行；无会话 toast retryNoSession、
+ *              记录属于其它连接 toast retryWrongProfile 拦截；重试前 clearQueuedCancel
+ *              清粘性取消标记（否则静默 abort），再走 _doUpload/_doDownload → trackTransfer
+ *              新建日志条目（原失败记录保留）。
+ *              ★ 同日追加（用户诉求：重复点击要有提示、成功后重试应不可用）：
+ *              ① 同目标在传/本次重试已发起 → toast retryInFlight 且不再发起（_isTargetInFlight，
+ *              防两条流并发写同一远端文件）；② 发起前将 retryAttempts 写回源记录，toast
+ *              retryStarted 带「第 N 次」；③ 结束后将 retryResult 写回源记录 —— success
+ *              后对话框隐藏 ↻ 改显「已重试成功」，failed 保留 ↻ 允许再试。
+ *              2026-11-13 — 整行选中开关：根元素按 fullRowSelection 挂 no-full-row-select 类，
  *              同日追加（用户复审）：根元素再按 headerBorderEffective 挂 no-header-border 类，
  *              表头菜单补输入与动作分派，loadTableSettings 按三态回读表头底边线。
  *              表头右键菜单传入当前值、动作分派给 controller.toggleFullRowSelection，
@@ -346,6 +435,8 @@ import { PanelDropAdapter, dragDropTempDir } from './core/drop'
 import { PanelTransferCoordinator, SPEED_STALL_ZERO_MS, SPEED_STALL_ZERO_TEXT } from './core/transfer-coordinator'
 import { PanelPasteAdapter } from './core/paste'
 import { ContentDigestService } from './core/digest'
+// ★ 2026-11-24（用户诉求）：双栏比对文件的结果对话框（类型仅用于面板侧状态声明）
+import type { CompareFilesInfo, CompareSideInfo } from './components/sftp-compare-files-dialog.component'
 import { copyLocalDir, copyRemoteDir, deleteLocalRecursive, deleteRemoteRecursive, isPathInside, isUnsafeRemoteEntryName, tryRemoteCpViaSsh, tryRemoteRmViaSsh } from './core/fs-ops'
 import { isChannelDeadError } from './core/session-errors'
 // ★ 2026-10-27（Deepseek-V4.1-Flash）：与 QuickCmd+ 的刷新联动（事件契约 + 观察期轮询）
@@ -427,6 +518,7 @@ import {
   formatFailReason as formatFailReasonFn,
   getDateFormatPattern,
   setDateFormatPattern,
+  sortedByNameNatural,
 } from './core/file-utils'
 import { DEFAULT_ICON_MAP, resolveSftpPlusBundledIconDir } from './core/icon-defaults'
 import { SFTP_PANEL_STYLES } from './components/styles'
@@ -656,6 +748,11 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     if (this._destroyed) return
     const cdr = this.cdr
     cdr.detectChanges()
+    
+    // ★ 2026-11-23：开发环境调试 - transfers 变化时打印按钮状态
+    if (typeof window !== 'undefined' && (window as any).__SFTP_DEBUG__) {
+      try { this._debugTransferButtonState() } catch {}
+    }
   }
 
   // ========== 浮动面板几何（仅 floating 模式）：拖拽移动 / 缩放 / 最大化 ==========
@@ -683,6 +780,11 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   private _topBarOverflowEnabled = false
   /** ⋯ 折叠菜单是否展开 */
   _topBarOverflowVisible = false
+  /** ★ 2026-11-26（Hy4 flash）：面板过窄时自动把顶栏按钮收进 ⋯（不改用户配置）。
+   *  Tabby 最小窗口下顶栏放不下 7 个按钮，会互相重叠；此时除 ✕ 外全收进 ⋯。 */
+  _topBarAutoCompact = false
+  /** 自动折叠阈值：面板 body 宽度低于此值即收起（顶栏需要约 420px 才不重叠，留余量） */
+  private static readonly _TOP_BAR_COMPACT_WIDTH = 620
   /**
    * ★ 2026-10-19（Deepseek-V4.1-Flash）：连接切换器唤起方式（全局配置）。
    *   'topbar' = 只认顶栏连接标题（默认）；'paneToolbar' = 只认**面板栏工具栏上的端点标识**
@@ -705,6 +807,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   private _dragStartClientX = 0
   private _dragStartClientY = 0
   private _dragThresholdPassed = false
+  /** ★ 2026-11-26（Hy4 flash）：缩放是否过 4px 阈值（未过前不改几何） */
+  private _resizeThresholdPassed = false
   private _resizing = false
   private _resizeDir: 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | null = null
   private _resizeStart = { left: 0, top: 0, w: 0, h: 0, mx: 0, my: 0 }
@@ -724,6 +828,10 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
    * 用户一旦拖拽/缩放/最大化即切换为固定 px 并持久化为自定义几何。
    */
   private _followWindow = false
+  /** ★ 2026-11-26（Hy4 flash）：跟随窗口模式下的「原始百分比几何」（_panelGeom / 出厂值）。
+   *  窗口缩小时若百分比换算出的像素小于最小尺寸，运行时临时套用保底几何（px）——
+   *  但**不写回本字段**，窗口放大后据此恢复原百分比。 */
+  private _followGeomIntent: { left: string; top: string; width: string; height: string } | null = null
   /** 上次保存的面板几何（全局配置，跨会话生效）：位置/尺寸/最大化状态/是否跟随窗口 */
   private _panelGeom: { left?: string; top?: string; width?: string; height?: string; maximized?: boolean; followWindow?: boolean } = {}
   /**
@@ -988,6 +1096,13 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
 
   // ========== 传输 ==========
   transfers: PanelTransferItem[] = []
+  /** ★ 2026-11-23：刚完成的任务数（用于按钮绿色高亮，点击后清零） */
+  _justFinishedCount = 0
+  private _justFinishedTimer: ReturnType<typeof setTimeout> | null = null
+  /** ★ 2026-11-23：全部成功完成的任务数（绿色常亮，直到用户点击查看） */
+  _allCompletedCount = 0
+  /** ★ 2026-11-23：失败任务计数（红色常亮，优先级高于绿色） */
+  _failedTransferCount = 0
 
   // ========== 远程导航历史 ==========
   private readonly _remoteNav = new PaneNavHistory(50)
@@ -1309,10 +1424,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     } else {
       this.selectedLocal = [...items] as any
     }
-    // ★ 2026-10-09 审计根治：本侧锚点清了，对侧却只清选中集、留着 remoteLastSelectedIndex
-    //   ⇒ 「远程点第 5 行 → 本地点头（全选）→ 回远程 Shift+点」仍从陈旧的第 5 行起算。
-    //   改为两侧都走 _dropSelection（统一口径，同时清锚点与方向键焦点）。
-    this._dropSelection('remote')
+    // 对侧连选上下文一并清（统一口径，避免锚点串栏）；★ 2026-11-24：保留对侧选中集，双栏可同时选中
+    this._resetPeerSelectContext('remote')
     this.localLastSelectedIndex = null
     // ★ 2026-09-29：与点击条目行对称——键盘焦点/锚点落在该分组头（导航键），
     //   之后按 Shift+↑/↓ 即可从这一组（表头行）起算区间。
@@ -1342,8 +1455,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     } else {
       this.selectedRemote = [...items] as any
     }
-    // ★ 2026-10-09：同 onLocalGroupSelect —— 对侧必须连锚点一起清，统一走 _dropSelection
-    this._dropSelection('local')
+    // 同 onLocalGroupSelect：只清对侧连选上下文；★ 2026-11-24：保留对侧选中集
+    this._resetPeerSelectContext('local')
     this.remoteLastSelectedIndex = null
     // ★ 2026-09-29：同 onLocalGroupSelect，键盘焦点/锚点落在该分组头
     this._remoteNavFocusKey = navHeaderKey(key)
@@ -1388,9 +1501,9 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       this._rlSelected = [...items] as any
     }
     this._syncRlSelPaths()
-    // 对侧选中一并清（统一口径，避免锚点串栏）
-    if (this.selectedLocal.length) this._dropSelection('local')
-    if (this.selectedRemote.length) this._dropSelection('remote')
+    // ★ 2026-11-24：只清对侧连选上下文（不再清对侧选中集），双栏可同时选中
+    this._resetPeerSelectContext('local')
+    this._resetPeerSelectContext('remote')
     this._rlLastSelectedIndex = null
   }
 
@@ -1679,6 +1792,12 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   private static REMEMBER_PATH_KEY = 'sftp-plus-path-mem'
   private static SAVED_LOCAL_PATH_KEY = 'sftp-plus-saved-local-path'
   private static SAVED_REMOTE_PATH_KEY = 'sftp-plus-saved-remote-path'
+  /**
+   * ★ 2026-11-24（用户原话：「队列中的传输任务，是否支持下次重启Tabby后继续呢？」）：
+   *   排队任务清单的 localStorage 前缀，实际键再拼 `.${_hostKey}`（按连接分槽）。
+   *   只存「尚未开始传」的排队条目；已开始传的仍按现状记「中断」，不自动续传。
+   */
+  private static QUEUED_TRANSFERS_KEY = 'sftp-plus-queued-transfers'
   private _cwdSyncTimer: ReturnType<typeof setTimeout> | null = null
   private _cwdPolling = false
   private _lastSyncedCwd = ''
@@ -1745,6 +1864,91 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     try {
       return this.configService?.store?.['tabby-sftp-plus']?.applySettingsInstantly !== false
     } catch { return true }
+  }
+
+  /** ★ 2026-11-23：传输记录按钮状态指示是否开启（从设置读取） */
+  get transferLogButtonIndicator(): boolean {
+    try {
+      const val = this.configService?.store?.['tabby-sftp-plus']?.transferLogButtonIndicator
+      // undefined 或 true 都返回 true（默认开启）
+      const result = val !== false
+      // ★ 调试：打印配置值（只在 transfers 变化时调用一次）
+      if (this.transfers.length > 0 && !(this as any)._indicatorDebugLogged) {
+        ;(this as any)._indicatorDebugLogged = true
+        log.info('🔍 transferLogButtonIndicator:', result, '| raw value:', val, '| config store keys:', Object.keys(this.configService?.store?.['tabby-sftp-plus'] || {}))
+        log.info('🔍 current transfers count:', this.transfers.length)
+        log.info('🔍 _justFinishedCount:', this._justFinishedCount, '| _failedTransferCount:', this._failedTransferCount)
+      }
+      return result
+    } catch (e) { 
+      log.warn('⚠️ transferLogButtonIndicator error:', e)
+      return true 
+    } // 默认开启
+  }
+
+  /** ★ 2026-11-23：是否显示底部传输进度面板（从设置读取） */
+  get showTransferProgressBar(): boolean {
+    try {
+      return this.configService?.store?.['tabby-sftp-plus']?.showTransferProgressBar === true
+    } catch { return false } // 默认隐藏
+  }
+
+  /** ★ 2026-11-23：手动切换底部传输进度面板（供快捷键/菜单调用） */
+  toggleTransferProgressBar(): void {
+    // 如果当前隐藏，先强制显示；如果已显示，则隐藏
+    if (!this.showTransferProgressBar) {
+      // 临时覆盖设置，显示面板
+      ;(this as any)._transferProgressBarOverride = true
+    } else {
+      ;(this as any)._transferProgressBarOverride = false
+    }
+    this._safeDetect()
+  }
+
+  /** ★ 2026-11-23：从传输记录面板强制显示底部传输面板（临时覆盖设置） */
+  _forceShowTransferPanel(): void {
+    ;(this as any)._transferProgressBarOverride = true
+    this.transfersHidden = false
+    this.transfersMinimized = false
+    this._safeDetect()
+  }
+
+  /** ★ 2026-11-23：调试 - 打印传输记录按钮的当前状态 */
+  _debugTransferButtonState(): void {
+    const hasActive = this.transfers.length > 0 && this.transferLogButtonIndicator && this._failedTransferCount === 0
+    const justFinished = this._justFinishedCount > 0 && this.transferLogButtonIndicator
+    const hasFailed = this._failedTransferCount > 0 && this.transferLogButtonIndicator
+    log.info('🎨 Button state:', {
+      transfers: this.transfers.length,
+      indicatorEnabled: this.transferLogButtonIndicator,
+      hasActive, justFinished, hasFailed,
+      classes: {
+        'has-active-transfers': hasActive,
+        'just-finished': justFinished,
+        'has-failed-transfers': hasFailed
+      }
+    })
+  }
+
+  /** ★ 2026-11-23：获取实际的面板显示状态（考虑临时覆盖） */
+  get _effectiveShowTransferProgressBar(): boolean {
+    const override = (this as any)._transferProgressBarOverride
+    if (typeof override === 'boolean') return override
+    return this.showTransferProgressBar
+  }
+
+  /** ★ 2026-11-23：单文件传输完成时触发按钮状态指示（由 coordinator 调用） */
+  _onTransferComplete(success = true): void {
+    if (this.transferLogButtonIndicator) {
+      if (success) {
+        // 成功：绿色常亮（直到用户点击查看）
+        this._allCompletedCount++
+      } else {
+        // 失败：红色常亮（优先级高于绿色）
+        this._failedTransferCount++
+      }
+      this._safeDetect()
+    }
   }
 
   /**
@@ -2478,6 +2682,13 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     const body = root.querySelector('.sftp-body') as HTMLElement | null
     if (body) {
       const { w, h } = this._measureBodySize(body)
+      // ★ 2026-11-26（Hy4 flash）：按面板实际宽度更新顶栏自动折叠态。
+      //   它是视图态、不写配置；变窄时顺手收起已展开的 ⋯ 菜单，避免菜单锚点错位。
+      const compact = w > 0 && w < SftpFloatingPanel._TOP_BAR_COMPACT_WIDTH
+      if (compact !== this._topBarAutoCompact) {
+        this._topBarAutoCompact = compact
+        if (compact) this._topBarOverflowVisible = false
+      }
       if (this._layoutMode === 'single') {
         this._effectiveLayout = 'single'
         this._layoutOverrideReason = null
@@ -2490,13 +2701,15 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
         h === this._lastLayoutBodyH &&
         this._isNarrowLayout === this._lastLayoutNarrow &&
         this._effectiveLayout === this._lastEffectiveLayout &&
-        this._layoutOverrideReason === this._lastOverrideReason
+        this._layoutOverrideReason === this._lastOverrideReason &&
+        compact === this._lastTopBarCompact
       ) return
       this._lastLayoutBodyW = w
       this._lastLayoutBodyH = h
       this._lastLayoutNarrow = this._isNarrowLayout
       this._lastEffectiveLayout = this._effectiveLayout
       this._lastOverrideReason = this._layoutOverrideReason
+      this._lastTopBarCompact = compact
     } else if (this._layoutMode !== 'single') {
       this._syncNarrowLayout()
     } else {
@@ -2569,6 +2782,10 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     if (!this._winResizeHandler) {
       this._winResizeHandler = () => {
         this._closeFloatingPanelsOnResize()
+        // ★ 2026-11-26（Hy4 flash）：跟随窗口模式下，窗口缩放后按原始百分比重算几何 ——
+        //   若缩到小于最小尺寸就临时保底（px），放大后恢复百分比。_clampGeometryToParent
+        //   对百分比几何早退，这里补上它做不到的那部分。
+        this._reapplyFollowGeometry()
         this._clampGeometryToParent()
         this._scheduleLayoutRefresh()
       }
@@ -2945,12 +3162,16 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     })()
   }
 
-  /** ★ 2026-10-19 续七：rl 面板条目定位——单选 + 清对侧选中 + 滚动居中 + 闪烁（对齐 _locateEntryByName） */
+  /** ★ 2026-10-19 续七：rl 面板条目定位——单选 + 清对侧连选上下文 + 滚动居中 + 闪烁（对齐 _locateEntryByName） */
   private _rlLocateEntry(entry: LocalEntry): void {
     const list = this.getFilteredRlEntries()
     if (!list || !list.length) return
-    if (this.selectedLocal.length) this.selectedLocal = []
-    if (this.selectedRemote.length) this.selectedRemote = []
+    // ★ 2026-11-24（双栏可同时选中）：不再清左右两栏的**选中集**，只清它们的连选上下文；
+    //   同时把 activePane 落到 rl —— 双选时 _resolveTargetPane 按最后交互侧分流，
+    //   否则「定位」不更新它，Delete/F2 可能落到另一栏的选中项上。
+    this._resetPeerSelectContext('local')
+    this._resetPeerSelectContext('remote')
+    this.activePane = 'rl'
     this._rlSelected = [entry]
     this._syncRlSelPaths()
     this._rlLastSelectedIndex = list.indexOf(entry)
@@ -3011,8 +3232,9 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     this.activePane = 'rl'
     this._arrowNavPane = 'rl'
     if (this._rubberBand.shouldSuppressEntryClick(entry.fullPath)) return
-    if (this.selectedLocal.length > 0) this._dropSelection('local')
-    if (this.selectedRemote.length > 0) this._dropSelection('remote')
+    // ★ 2026-11-24：同 selectLocal —— 只清对侧连选上下文，保留对侧选中集（双栏可同时选中）
+    this._resetPeerSelectContext('local')
+    this._resetPeerSelectContext('remote')
     if (this._rlClickTimer) { clearTimeout(this._rlClickTimer); this._rlClickTimer = null }
     this._rlClickTimer = setTimeout(() => { this._rlClickTimer = null }, 250)
     // ★ 2026-11-15 修复（修改人：DD1024z）：displayOrder 原本硬传 null ⇒ 右栏本地端点
@@ -3541,7 +3763,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   /** 被隐藏的工具栏项（设置页定制工具栏中取消勾选的项） */
   paneHiddenItems: string[] = []
   logFilterOp: '' | TransferLogEntry['operation'] = ''
-  logFilterStatus: '' | 'success' | 'failed' = ''
+  // ★ 2026-11-24：新增 'pending'——只看仍在进行中（含队列中）的记录
+  logFilterStatus: '' | 'pending' | 'success' | 'failed' = ''
   // ★ 2026-10-25：「全部连接」筛选（空字符串 = 全部连接）
   logFilterProfile = ''
   logFilterTimeRange: '' | 'today' | '7d' | '30d' | 'custom' = ''
@@ -4171,6 +4394,15 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       detectChanges: () => panel._safeDetect(),
       get zone() { return panel.zone },
       formatSpeed: (bytes, ms) => panel._formatSpeed(bytes, ms),
+      // ★ 2026-11-24：传输失败自动重试次数——每次失败时实时读面板字段（设置页改完即时生效）
+      getTransferAutoRetryCount: () => panel._transferAutoRetryCount,
+      // ★ 2026-11-25（Hy4 flash）：自动重试的目标冲突检测复用协调器现成端口
+      isUploadTargetConflict: async (remotePath, localPath, localSize, localMtime) => {
+        try {
+          const r = await panel._transferCoordinator?.checkUploadConflict(remotePath, localPath, localSize, localMtime)
+          return r?.kind === 'conflict'
+        } catch { return false }
+      },
     })
     // 面板 UI 状态已由 SftpConfigService 自动迁移（集中管理）
     this.loadLocalColSettings()
@@ -4367,13 +4599,26 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       setRemoteLoading: (loading) => { panel._remoteLoading = loading },
       isAlive: () => panel._isAlive,
       abortInFlightTransfers: () => {
-        try { panel.clearTransfers() } catch { /* ignore */ }
+        try {
+          // ★ 2026-11-24（用户要求）：心跳换会话会清空队列 —— 必须**先**落清单，
+          //   否则「重启后继续」的任务会在一次静默自愈里凭空消失。
+          //   换会话成功后由 onChannelRecovered 把清单重新入队。
+          panel._persistQueuedTransfers()
+          panel.clearTransfers()
+        } catch { /* ignore */ }
+      },
+      // ★ 2026-11-24（用户要求）：心跳自愈成功 → 把刚才清掉、但仍未开始的排队任务重新入队
+      onChannelRecovered: () => {
+        try { panel._maybeRestoreQueuedTransfers() } catch { /* ignore */ }
       },
       // ★ 2026-09-25 P0-3：心跳据此判断是否有在途传输，从而放宽「通道死亡」判定阈值
       //   （大流量下载时探测请求易被数据挤超时，不能在单次超时后拆会话/中断传输）
       hasActiveTransfers: () => {
         try { return panel.transfers.length > 0 } catch { return false }
       },
+      // ★ 2026-11-24：断线自动重连——每次到期都重新读面板字段（设置页改完即时生效）
+      autoReconnectEnabled: () => panel._autoReconnectEnabled,
+      autoReconnectIntervalMs: () => panel._reconnectIntervalMs,
     })
 
     // ★ 2026-10-23：槽身份要在任何「切换端点」动作之前锁定（switchRemoteSession 会改写 this.profile）
@@ -4445,7 +4690,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     })
 
     // 监听设置页变更 → 同步刷新面板显示
-    this._settingsChangedHandler = () => {
+    this._settingsChangedHandler = (event: Event) => {
       // ★ 2026-10-22 续三十六（Deepseek-V4.1-Flash）：设置页「配置保存后立即生效」关闭时，
       //   本面板忽略一切设置变更广播 —— 用户要的是「改完一批后再重开面板一次全部生效」。
       //   ⛔ 不要在这里只跳过部分项：半套生效比完全不生效更难解释。
@@ -4473,26 +4718,30 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       this._readConnLabelStyle()
       // 默认路径模式变更 → 未单独切换过的连接即时跟随
       this._applyDefaultPathMode()
-      // 重新读取布局模式并立即应用（同步窄屏判断 + 面板分割）
-      // ★ 2026-11-05（Deepseek-V4.1-Flash）：设置页改的是**默认布局**（`paneState/layout/mode`）。
-      //   本标签页若已在顶栏单独设过（perTab 槽有值）就不跟随 —— 否则「设置页切一次，
-      //   所有标签页的独立布局一起被抹掉」，正是本次要修的对称问题。
-      if (!this._layoutModePinned) this._layoutMode = this._readLayoutPreference()
-      if (this._layoutMode === 'single') {
-        this._effectiveLayout = 'single'
-        this._layoutOverrideReason = null
-        this._isNarrowLayout = false
-      } else {
-        const bodyEl = this.elRef?.nativeElement?.querySelector('.sftp-body') as HTMLElement | null
-        if (bodyEl) {
-          const { w, h } = this._measureBodySize(bodyEl)
-          this._syncNarrowLayout(w > 0 ? w : undefined, h > 0 ? h : undefined)
+      // ★ 2026-11-26（Hy4 flash）：图钉「固定/取消固定」只改顶栏偏好，与布局无关。
+      //   它广播的 settings-changed 带 detail.topBarOnly —— 若照常走下面的布局重算 +
+      //   force 提示，小窗口下会误弹「面板过窄且过矮，已临时改为单栏」（用户截图）。
+      //   这类事件只跳过布局段，其余（顶栏配置/语言/主题等）照常重载。
+      if (!(event as CustomEvent)?.detail?.topBarOnly) {
+        // 重新读取布局模式并立即应用（同步窄屏判断 + 面板分割）
+        // ★ 2026-11-05：设置页改的是**默认布局**；本标签页若已单独设过就不跟随。
+        if (!this._layoutModePinned) this._layoutMode = this._readLayoutPreference()
+        if (this._layoutMode === 'single') {
+          this._effectiveLayout = 'single'
+          this._layoutOverrideReason = null
+          this._isNarrowLayout = false
         } else {
-          this._syncNarrowLayout()
+          const bodyEl = this.elRef?.nativeElement?.querySelector('.sftp-body') as HTMLElement | null
+          if (bodyEl) {
+            const { w, h } = this._measureBodySize(bodyEl)
+            this._syncNarrowLayout(w > 0 ? w : undefined, h > 0 ? h : undefined)
+          } else {
+            this._syncNarrowLayout()
+          }
         }
+        this._applyPaneSplit()
+        this._maybeAnnounceLayoutOverride(true)
       }
-      this._applyPaneSplit()
-      this._maybeAnnounceLayoutOverride(true)
       this._applyAutoTheme()
       this._applyFontSize()
       // ★ 2026-10-19（Deepseek-V4.1-Flash）：设置页改完透明度后立即生效
@@ -4599,6 +4848,10 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
 
     // ★ 2026-09-20：关 Tabby 窗口时 Electron 可能来不及走完整 destroy；beforeunload 再 flush 一次
     this._beforeUnloadFlush = () => {
+      // ★ 2026-11-24（用户要求）：直接关 Tabby 窗口时 Angular 可能来不及跑 ngOnDestroy，
+      //   排队清单必须在这里补一次（与 _paneFlushToConfig 同口径）；
+      //   ⛔ 这里用的是**当前队列快照**，不能调 clearTransfers。
+      try { this._persistQueuedTransfers() } catch { /* ignore */ }
       try { this._paneFlushToConfig() } catch { /* ignore */ }
       try {
         if (this.displayMode !== 'workspace') this._persistPanelGeometry()
@@ -4713,6 +4966,10 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     this._fileDnd?.reset()
     this._headerReorder?.dispose()
     this._rubberBand.dispose()
+    // ★ 2026-11-24（用户要求）：必须**先**落清单再 clearTransfers ——
+    //   clearTransfers 会清空 transfers，之后 _persistQueuedTransfers 的过滤结果恒为空。
+    //   ngOnDestroy 是「重启 / 关标签」的被动销毁 → 清单必须保留（与 close() 的主动关闭相反）。
+    this._persistQueuedTransfers()
     this.clearTransfers()
     // ★ 2026-10-09 审计根治：通知连接生命周期「本面板已彻底销毁」。
     //   与 stopHeartbeat 的区别：后者只是停止/重启心跳周期（在途静默重建仍应作为
@@ -4884,7 +5141,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     void this._cleanupSystemOpenTempFiles()
   }
 
-  private _settingsChangedHandler: (() => void) | null = null
+  private _settingsChangedHandler: ((event: Event) => void) | null = null
   private _themeSub: any = null
   private _docClickCapture: ((ev: MouseEvent) => void) | null = null
   private _beforeUnloadFlush: (() => void) | null = null
@@ -4922,6 +5179,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   private _lastLayoutBodyH = -1
   private _lastEffectiveLayout: 'horizontal' | 'vertical' | 'single' | '' = ''
   private _lastOverrideReason: null | 'too-narrow' | 'too-short' | 'too-cramped' | undefined = undefined
+  private _lastTopBarCompact = false
   private _lastLayoutNarrow = false
   private _winResizeHandler: (() => void) | null = null
 
@@ -5155,6 +5413,9 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       if (!(await this.askConfirm(msg))) return
       // ★ 异步后校验：确认期间面板可能已被其它路径关掉（Tabby 关标签 / 热键），别再动已销毁的会话
       if (this._destroyed) return
+      // ★ 2026-11-24（用户要求）：「确认关闭」= 用户明确放弃这批排队任务，
+      //   清单不能留到下次开机自动重跑（与 ngOnDestroy 的被动销毁相反）。
+      this._clearPersistedQueuedTransfers()
       // 用户确认关闭 → 取消所有传输
       this.clearTransfers()
     }
@@ -5202,6 +5463,9 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       const dl = Number(cfg?.transferDownloadConcurrency)
       this._uploadConcurrency = this._clampConcurrency(Number.isFinite(up) ? up : 3)
       this._downloadConcurrency = this._clampConcurrency(Number.isFinite(dl) ? dl : 3)
+      // ★ 2026-11-24：闸门上限同步（直传与队列共用同一上限；调大时排队任务立刻放行）
+      this._upGate.setLimit(this._uploadConcurrency)
+      this._dlGate.setLimit(this._downloadConcurrency)
       // ★ 2026-09-28：传输通道模式（含旧 transferTarAcceleration 开关迁移：false→sftpOnly，true/缺省→smart）
       const legacy = (cfg as any)?.transferTarAcceleration
       if ((cfg as any)?.transferChannelMode && ['smart', 'sftpOnly', 'tarOnly', 'preferSftp', 'preferTar'].includes((cfg as any).transferChannelMode)) {
@@ -5238,10 +5502,30 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       this._autoRefreshIntervalMs = (isFinite(ivSec) && ivSec > 0 ? Math.max(5, Math.min(3600, Math.round(ivSec))) : 60) * 1000
       // ★ 2026-10-28（Deepseek-V4.1-Flash）：列表刷新闪烁（缺键按「开」；老配置无此键 ⇒ 保留原有反馈）
       this._flashEnabled = cfg?.listRefreshFlash !== false
+      // ★ 2026-11-24：断线自动重连（缺键按「关」）+ 间隔（夹到 1–120 秒，与设置页同口径）
+      this._autoReconnectEnabled = cfg?.autoReconnect === true
+      const rcSec = Number(cfg?.reconnectIntervalSec)
+      this._reconnectIntervalMs = (isFinite(rcSec) && rcSec > 0 ? Math.max(1, Math.min(120, Math.round(rcSec))) : 5) * 1000
+      // ★ 2026-11-24：传输失败自动重试次数（0–5，缺键按 0=不重试）
+      const retryCnt = Number(cfg?.transferAutoRetryCount)
+      this._transferAutoRetryCount = isFinite(retryCnt) ? Math.max(0, Math.min(5, Math.round(retryCnt))) : 0
+      // ★ 2026-11-24：带宽优先级（缺键/非法值按「传输优先」= 不节流，与升级前行为一致）
+      const traffic = cfg?.transferTrafficMode
+      this._transferTrafficMode = (traffic === 'browse' || traffic === 'smart') ? traffic : 'transfer'
+      // ★ 2026-11-24（用户要求）：重启后继续排队任务（缺键按「关」）
+      const resumeQueue = cfg?.transferResumeQueueOnRestart === true
+      this._resumeQueueOnRestart = resumeQueue
+      // 开关被关掉时立即清掉已存清单（否则重新打开会恢复一批已被用户取消过的任务）
+      if (!resumeQueue) this._clearPersistedQueuedTransfers()
       // ⛔ 开关/间隔任一变化都要重排定时器（只改间隔不重启 ⇒ 仍按老间隔跑，用户以为没生效）
       this._syncAutoRefreshTimer()
       this._pumpUploadQueue()
       this._pumpDownloadQueue()
+      // ★ 2026-11-24（用户要求）：ngOnInit 里「有 sshSession 就 void this.connect()」发生在
+      //   本方法**之前**，那时开关还是初始值 false ⇒ connect 里的恢复会被直接跳过。
+      //   这是「重启 Tabby 后自动连上」最常见路径，必须在读完开关后补一次（幂等：无清单直接返回，
+      //   已入队项由 transfers 去重拦住）。
+      if (resumeQueue && this.connected && this.sftpSession) this._maybeRestoreQueuedTransfers()
     } catch { /* ignore */ }
   }
 
@@ -5301,6 +5585,15 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
    */
   private _persistPanelGeometry(): void {
     if (!this.configService?.store && typeof localStorage === 'undefined') return
+    // ★ 2026-11-26（Hy4 flash）：Tabby 最小窗口下父容器可能比面板最小尺寸还窄，
+    //   此时 clamp 后的几何是被压缩的临时值（接近 100%），若持久化成百分比，窗口放大后
+    //   面板就按这个大比例铺满 —— 用户看到「最大化也变大了 / 还原不回原尺寸」。
+    //   极小容器下跳过本次持久化：小窗口的临时尺寸不该污染其它窗口尺寸的几何。
+    try {
+      const parent = this._hostEl?.offsetParent as HTMLElement | null
+      const pr = parent?.getBoundingClientRect()
+      if (pr && (pr.width < this._geomMinW || pr.height < this._geomMinH)) return
+    } catch { /* 取不到容器时照常持久化 */ }
     try {
       // 最大化时宿主 style 是 100%，需存还原后的真实几何（已是百分比），否则重载无法复原
       const g = (this.panelMaximized && this._prevGeom)
@@ -5444,11 +5737,20 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     } else if (!saved.width || !saved.height || this._isPctGeom(saved)) {
       // 默认 / 百分比几何：直接套用百分比定位（默认 96%×94% 居中）。
       // 各 Tabby 窗口（含较小的拆分窗口）大小不同也能自动适配，不再互相串味。
+      // ★ 2026-11-26（Hy4 flash）：与「还原默认」同口径对齐最小尺寸 —— 小窗口下不再
+      //   出现「初始是 96%、点一下手柄就撑到 100%」。
       this._followWindow = true
-      host.style.left = this._pctOr(saved.left, '2%')
-      host.style.top = this._pctOr(saved.top, '3%')
-      host.style.width = this._pctOr(saved.width, '96%')
-      host.style.height = this._pctOr(saved.height, '94%')
+      this._followGeomIntent = {
+        left: this._pctOr(saved.left, '2%'),
+        top: this._pctOr(saved.top, '3%'),
+        width: this._pctOr(saved.width, '96%'),
+        height: this._pctOr(saved.height, '94%'),
+      }
+      const geom = this._defaultGeomAlignedToMin(saved, pr.width, pr.height)
+      host.style.left = geom.left
+      host.style.top = geom.top
+      host.style.width = geom.width
+      host.style.height = geom.height
     } else {
       // 旧版固定 px 几何（升级前的历史数据）：按当前父容器边界 clamp 适配，
       // 下次任意交互后 _persistPanelGeometry 会自动归一化为百分比。
@@ -5457,10 +5759,13 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       let h = parseFloat(saved.height as string) || r.height
       let left = saved.left != null ? parseFloat(saved.left) : (r.left - pr.left)
       let top = saved.top != null ? parseFloat(saved.top) : (r.top - pr.top)
-      w = Math.max(this._geomMinW, Math.min(w, pr.width))
-      h = Math.max(this._geomMinH, Math.min(h, pr.height))
-      left = Math.min(Math.max(0, left), pr.width - w)
-      top = Math.min(Math.max(0, top), pr.height - h)
+      // ★ 2026-11-26（Hy4 flash）：最小尺寸不得超过父容器 —— 窗口最小化时容器可能不足
+      //   420×240，原写法 Math.max(420, min(w, pr.width)) 会把面板撑到比容器还宽，
+      //   随后的 left 上界 (pr.width - w) 变负 ⇒ 面板被推到左上角、看起来「飘了」。
+      w = this._clampGeomSize(w, this._geomMinW, pr.width)
+      h = this._clampGeomSize(h, this._geomMinH, pr.height)
+      left = Math.min(Math.max(0, left), Math.max(0, pr.width - w))
+      top = Math.min(Math.max(0, top), Math.max(0, pr.height - h))
       host.style.left = left + 'px'
       host.style.top = top + 'px'
       host.style.width = w + 'px'
@@ -5470,17 +5775,49 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     this._safeDetect()
   }
 
+  /**
+   * ★ 2026-11-26（Hy4 flash）：把「出厂 / 自定义默认」百分比几何对齐到最小尺寸。
+   *   小窗口下 96% 换算出的像素可能小于 _geomMinW(420)，此时一点缩放手柄、clamp 就会把
+   *   面板撑大 —— 用户看到「还原默认后点一下手柄就变大」。让**默认宽度去对齐最小宽度**：
+   *   容器装不下 420px 时改用 100%（= 小窗口下最大宽度）、left/top 归零；装得下则原样保留。
+   *   ⚠ 只影响套用默认的那一刻（百分比值随窗口继续跟随），不写配置、不改用户自定义默认值。
+   */
+  private _defaultGeomAlignedToMin(
+    g: { left?: string; top?: string; width?: string; height?: string },
+    cw: number,
+    ch: number,
+  ): { left: string; top: string; width: string; height: string } {
+    let left = this._pctOr(g?.left, this._FACTORY_GEOM.left)
+    let top = this._pctOr(g?.top, this._FACTORY_GEOM.top)
+    let width = this._pctOr(g?.width, this._FACTORY_GEOM.width)
+    let height = this._pctOr(g?.height, this._FACTORY_GEOM.height)
+    // 容器不足以容纳最小尺寸 ⇒ 默认就按最大宽度/高度铺满，避免后续 clamp 撑大
+    if (cw > 0 && cw < this._geomMinW) { width = '100%'; left = '0%' }
+    if (ch > 0 && ch < this._geomMinH) { height = '100%'; top = '0%' }
+    return { left, top, width, height }
+  }
+
   /** 应用「跟随窗口」默认几何：优先用户自定义的默认大小，否则出厂 96%×94% 居中。
    *  两者都是百分比定位 ⇒ Tabby 窗口缩放时面板自动跟随。 */
   private _applyDefaultGeometry(): void {
     const host = this._hostEl
     if (!host) return
     const g = this._panelGeomDefault
+    const parent = host.offsetParent as HTMLElement | null
+    const pr = parent?.getBoundingClientRect()
     // ⛔ 自定义默认只接受百分比（px 与 followWindow 语义冲突），非百分比项一律回退出厂值
-    host.style.left = this._pctOr(g?.left, this._FACTORY_GEOM.left)
-    host.style.top = this._pctOr(g?.top, this._FACTORY_GEOM.top)
-    host.style.width = this._pctOr(g?.width, this._FACTORY_GEOM.width)
-    host.style.height = this._pctOr(g?.height, this._FACTORY_GEOM.height)
+    // ★ 记下**原始百分比**供 resize 恢复（对齐/保底只影响当前渲染，不改意图）
+    this._followGeomIntent = {
+      left: this._pctOr(g?.left, this._FACTORY_GEOM.left),
+      top: this._pctOr(g?.top, this._FACTORY_GEOM.top),
+      width: this._pctOr(g?.width, this._FACTORY_GEOM.width),
+      height: this._pctOr(g?.height, this._FACTORY_GEOM.height),
+    }
+    const geom = this._defaultGeomAlignedToMin(g, pr?.width ?? 0, pr?.height ?? 0)
+    host.style.left = geom.left
+    host.style.top = geom.top
+    host.style.width = geom.width
+    host.style.height = geom.height
     this._followWindow = true
     this.panelMaximized = false
     this._prevGeom = null
@@ -5500,6 +5837,65 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     host.style.width = r.width + 'px'
     host.style.height = r.height + 'px'
     this._followWindow = false
+    this._followGeomIntent = null  // 用户已接管几何，不再跟随窗口
+  }
+
+  /** ★ 2026-11-26（Hy4 flash）：几何尺寸钳制 —— 优先满足父容器上限，最小尺寸是「期望值」而非硬下限。
+   *  窗口最小尺寸下父容器可能比 _geomMinW/H 还小；若仍死守最小值，面板会溢出容器并把 left 上界
+   *  压成负数（表现为「拖一下面板飘到左上角」）。容器更窄时以容器为准，宁可面板小一点也不飘。 */
+  private _clampGeomSize(value: number, min: number, container: number): number {
+    const cap = Math.max(1, container)
+    return Math.min(Math.max(min, value), cap)
+  }
+
+  /**
+   * ★ 2026-11-26（Hy4 flash）：跟随窗口模式下，按当前父容器尺寸计算**实际应套用**的几何。
+   *   默认几何存的是百分比（大窗口设 50% → 小窗口按比例缩到 280px，远低于最小宽度 420px）。
+   *   这里做「保底」：容器装得下最小尺寸 ⇒ 原样返回百分比（窗口放大后自动恢复）；
+   *   某维换算后不足 ⇒ **只压那一维**到 px 保底（靠左/靠上），另一维保持原百分比
+   *   （窗口高度没变就不该动高度）。
+   *   ⚠ 纯函数：不改任何状态、不写配置；调用方只把结果写进 host.style。
+   */
+  private _computeFollowGeom(
+    intent: { left: string; top: string; width: string; height: string } | null,
+    cw: number,
+    ch: number,
+    minW: number,
+    minH: number,
+  ): { left: string; top: string; width: string; height: string } | null {
+    if (!intent || cw <= 0 || ch <= 0) return null
+    // ★ 判据是「百分比换算出的实际像素」是否够，不是容器本身 ——
+    //   大窗口设的 50% 默认，小窗口 550px 下只剩 275px（<420），正是用户截图的情况。
+    const wPx = parseFloat(intent.width) / 100 * cw
+    const hPx = parseFloat(intent.height) / 100 * ch
+    // ★ 2026-11-26（Hy4 flash 复审）：两维**独立**判断 —— 原来只要一维不足就把两维都
+    //   改成保底 px，导致「只拖窄窗口宽度、面板高度也跟着缩到 240px」（用户截图）。
+    //   现在只压不足的那一维，另一维保持原百分比（窗口高度没变就不该动高度）。
+    const wTooSmall = wPx < minW
+    const hTooSmall = hPx < minH
+    if (!wTooSmall && !hTooSmall) return { ...intent }
+    return {
+      left: wTooSmall ? '0px' : intent.left,
+      top: hTooSmall ? '0px' : intent.top,
+      width: wTooSmall ? Math.min(minW, cw) + 'px' : intent.width,
+      height: hTooSmall ? Math.min(minH, ch) + 'px' : intent.height,
+    }
+  }
+
+  /** ★ 2026-11-26（Hy4 flash）：跟随窗口模式下窗口 resize 后重算几何（保底/恢复）。 */
+  private _reapplyFollowGeometry(): void {
+    if (!this._followWindow || !this._hostEl || this.panelMaximized) return
+    const parent = this._hostEl.offsetParent as HTMLElement | null
+    if (!parent) return
+    const pr = parent.getBoundingClientRect()
+    const geom = this._computeFollowGeom(
+      this._followGeomIntent, pr.width, pr.height, this._geomMinW, this._geomMinH,
+    )
+    if (!geom) return
+    this._hostEl.style.left = geom.left
+    this._hostEl.style.top = geom.top
+    this._hostEl.style.width = geom.width
+    this._hostEl.style.height = geom.height
   }
 
   /** 浮动模式：Tabby 窗口缩放后，若自定义固定 px 几何超出新的父容器边界，
@@ -5519,8 +5915,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     let h = parseFloat(host.style.height) || host.offsetHeight
     let left = parseFloat(host.style.left) || 0
     let top = parseFloat(host.style.top) || 0
-    w = Math.max(this._geomMinW, Math.min(w, pr.width))
-    h = Math.max(this._geomMinH, Math.min(h, pr.height))
+    w = this._clampGeomSize(w, this._geomMinW, pr.width)
+    h = this._clampGeomSize(h, this._geomMinH, pr.height)
     left = Math.min(Math.max(0, left), Math.max(0, pr.width - w))
     top = Math.min(Math.max(0, top), Math.max(0, pr.height - h))
     host.style.left = left + 'px'
@@ -5573,6 +5969,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     this._resizing = true
     this._resizeDir = dir
     this._resizeStart = { left: r.left - pr.left, top: r.top - pr.top, w: r.width, h: r.height, mx: e.clientX, my: e.clientY }
+    this._resizeThresholdPassed = false
     this.panelResizing = true
     this._safeDetect()
     // 防重复绑定：先移除再添加
@@ -5590,6 +5987,14 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     if (this._resizing && this._resizeDir) {
       const dx = e.clientX - this._resizeStart.mx
       const dy = e.clientY - this._resizeStart.my
+      // ★ 2026-11-26（Hy4 flash）：缩放也要过 4px 阈值 —— 与移动分支同口径。
+      //   原来 mousedown 后鼠标微微一抖就进下面的 clamp：小窗口下容器宽 < _geomMinW(420) 时，
+      //   _clampGeomSize(w, 420, pr.width) 会把 96% 的面板直接撑到「容器宽」，
+      //   用户看到「点一下右下角手柄、还没拖，面板就变大了一点」。未超阈值前不写任何几何。
+      if (!this._resizeThresholdPassed) {
+        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return
+        this._resizeThresholdPassed = true
+      }
       let left = this._resizeStart.left
       let top = this._resizeStart.top
       let w = this._resizeStart.w
@@ -5599,10 +6004,13 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       if (dir.includes('s')) h = this._resizeStart.h + dy
       if (dir.includes('w')) { w = this._resizeStart.w - dx; left = this._resizeStart.left + dx }
       if (dir.includes('n')) { h = this._resizeStart.h - dy; top = this._resizeStart.top + dy }
-      w = Math.max(this._geomMinW, Math.min(w, pr.width))
-      h = Math.max(this._geomMinH, Math.min(h, pr.height))
-      left = Math.min(Math.max(0, left), pr.width - w)
-      top = Math.min(Math.max(0, top), pr.height - h)
+      // ★ 2026-11-26（Hy4 flash）：最小尺寸不得超过父容器 —— 窗口最小化时容器可能不足
+      //   420×240，原写法 Math.max(420, min(w, pr.width)) 会把面板撑到比容器还宽，
+      //   随后的 left 上界 (pr.width - w) 变负 ⇒ 面板被推到左上角、看起来「飘了」。
+      w = this._clampGeomSize(w, this._geomMinW, pr.width)
+      h = this._clampGeomSize(h, this._geomMinH, pr.height)
+      left = Math.min(Math.max(0, left), Math.max(0, pr.width - w))
+      top = Math.min(Math.max(0, top), Math.max(0, pr.height - h))
       host.style.left = left + 'px'
       host.style.top = top + 'px'
       host.style.width = w + 'px'
@@ -5621,8 +6029,11 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       }
       let nx = e.clientX - pr.left - this._dragOffsetX
       let ny = e.clientY - pr.top - this._dragOffsetY
-      nx = Math.min(Math.max(0, nx), pr.width - host.offsetWidth)
-      ny = Math.min(Math.max(0, ny), pr.height - host.offsetHeight)
+      // ★ 2026-11-26（Hy4 flash）：上界必须 ≥0 —— 窗口极小时面板可能仍比容器宽/高
+      //   （拖拽起手时宿主尚未 clamp），原写法 pr.width - host.offsetWidth 为负会把 nx 推成
+      //   负数 ⇒ 面板飘出容器左上角（用户复审「还是会有点飘」）。与缩放分支同口径。
+      nx = Math.min(Math.max(0, nx), Math.max(0, pr.width - host.offsetWidth))
+      ny = Math.min(Math.max(0, ny), Math.max(0, pr.height - host.offsetHeight))
       host.style.left = nx + 'px'
       host.style.top = ny + 'px'
     }
@@ -5633,6 +6044,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     document.removeEventListener('mouseup', this._onGeomUpBound)
     this._resizing = false
     this._resizeDir = null
+    this._resizeThresholdPassed = false
     this.panelDragging = false
     this.panelResizing = false
     this._safeDetect()
@@ -5676,6 +6088,12 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     host.style.top = ph.toFixed(2) + '%'
     host.style.width = qw.toFixed(2) + '%'
     host.style.height = qh.toFixed(2) + '%'
+    // ★ 2026-11-26（Hy4 flash）：重建跟随意图 —— 拖拽/缩放结束后又回到百分比跟随模式，
+    //   后续窗口 resize 要靠它做最小尺寸保底（否则 intent 为 null、保底失效）。
+    this._followGeomIntent = {
+      left: host.style.left, top: host.style.top,
+      width: host.style.width, height: host.style.height,
+    }
   }
 
   /** 最大化 / 还原（仅在 floating 模式） */
@@ -5703,6 +6121,11 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
         host.style.width = this._prevGeom.width
         host.style.height = this._prevGeom.height
         this._followWindow = !!this._prevGeom.followWindow
+        // ★ 2026-11-26（Hy4 flash）：还原后重建跟随意图（若原本是百分比跟随），供 resize 保底
+        this._followGeomIntent = this._followWindow ? {
+          left: this._prevGeom.left, top: this._prevGeom.top,
+          width: this._prevGeom.width, height: this._prevGeom.height,
+        } : null
       }
       this.panelMaximized = false
       // 还原时同步刷新布局：强制回流后立即应用正确的面板分割比例，
@@ -5736,6 +6159,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   // ========== 连接管理（委托 panel/connection-lifecycle） ==========
   async connect(): Promise<void> {
     await this._connLifecycle.connect()
+    // ★ 2026-11-24（用户要求）：连接成功后恢复上次未开始的排队任务（清单读取即清空，幂等）
+    this._maybeRestoreQueuedTransfers()
     // ★ 2026-10-16 issue #27 P1：只有远程会话来自「面板所属终端标签页」时，
     //   cwd 同步（把远程面板路径跟随终端 cwd）才有意义；切到别的服务器后不再跟随。
     if (this.pathMode === 'sync' && this.connected && this._remoteBelongsToOwnTab) {
@@ -5755,6 +6180,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
 
   private async _reconnectKeepingSync(): Promise<void> {
     await this._connLifecycle.reconnect()
+    // ★ 2026-11-24（用户要求）：重连成功后同样恢复排队任务
+    this._maybeRestoreQueuedTransfers()
     if (this.pathMode === 'sync' && this.connected) {
       this._cwdSetupPrompted = false
       this._startCwdSync()
@@ -6077,7 +6504,12 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
 
   /** 栏工具栏的「标识」项当前是否可见（受栏工具栏定制顺序 / 隐藏项控制） */
   private get _paneLabelVisible(): boolean {
-    return this.paneCustomOrder.includes('label') && !this.paneHiddenItems.includes('label')
+    // ★ 2026-11-26（Hy4 flash）：紧凑态临时隐藏了连接标识 ⇒ 视为不可见，
+    //   让 connPickerTopbarEnabled 在 paneToolbar 模式下把顶栏连接分段恢复为可点入口
+    //   （否则标识被隐藏、顶栏又让位，切换器彻底没入口）。
+    return !this._topBarAutoCompact
+      && this.paneCustomOrder.includes('label')
+      && !this.paneHiddenItems.includes('label')
   }
 
   /**
@@ -7673,6 +8105,10 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       this._dropSelection('local')
     }
     this._localFlash = false
+    // ★ 2026-11-24（用户诉求「自动档要在浏览时让路」）：左栏远程浏览同样计入「最近浏览请求」。
+    //   此前只有 refreshRemote()（右栏/主会话）打点 —— 用户切到左栏目录间浏览时传输仍全速，
+    //   左栏 readdir 要排在传输数据块后面（用户实测「自动模式似乎没用」）。
+    this._lastBrowseRequestAt = Date.now()
     try {
       // ★ 2026-11-15 审计修复（A4）：左栏远程列表同样过滤（与右栏同一入口规则）
       const items: any[] = this._filterUnsafeRemoteEntries(await session.readdir(requestedPath), 'left')
@@ -8058,6 +8494,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
         ? this.sftpSession
         : (side === 'local' && this._leftKind === 'remote' ? this._leftSftpSession : null)
       if (remoteSftp) {
+        // ★ 2026-11-24：面包屑下拉「列出子目录」也属于用户浏览 ⇒ 计入最近浏览请求（智能档让路）
+        this._lastBrowseRequestAt = Date.now()
         // ★ 2026-11-05：死通道上 readdir 可能**永不 resolve** ⇒ 下拉会一直停在「连接中」
         //   （用户实测：菜单里只剩「连接中」）。加超时兜底，超时按「列不出来」处理。
         const list: any[] = await this._withTimeout(remoteSftp.readdir(dir), 8000, 'readdir')
@@ -8184,6 +8622,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   }
 
   async refreshRemote(): Promise<boolean> {
+    // ★ 2026-11-24：记下「最近一次浏览请求」时刻——智能带宽模式下据此判定是否要让路
+    this._lastBrowseRequestAt = Date.now()
     // ★ 2026-09-29 issue #25：实现搬到 _refreshRemoteInternal，带上「是否已自愈重试过」标志，
     //   使「通道已死 → 静默换通道 → 重试一次」不会递归成无限重试。
     return this._refreshRemoteInternal(false)
@@ -8442,7 +8882,11 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       if (!list || !list.length) return false
       const entry = list.find(e => e.name === name)
       if (!entry) return false
-      if (this.selectedRemote.length) this.selectedRemote = []
+      // ★ 2026-11-24（双栏可同时选中）：只清对侧连选上下文，保留对侧选中集；
+      //   同时把 activePane 落到本侧——双选时 _resolveTargetPane 按最后交互侧分流，
+      //   locate 不更新它的话，Delete/F2 可能落到另一栏的选中项上。
+      this._resetPeerSelectContext('remote')
+      this.activePane = 'local'
       this.selectedLocal = [entry]
       this.localLastSelectedIndex = list.indexOf(entry)
       this._arrowNavPane = 'local'
@@ -8455,7 +8899,9 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     if (!list || !list.length) return false
     const entry = list.find(e => e.name === name)
     if (!entry) return false
-    if (this.selectedLocal.length) this.selectedLocal = []
+    // ★ 2026-11-24：同 local 分支——只清对侧连选上下文 + activePane 落到本侧
+    this._resetPeerSelectContext('local')
+    this.activePane = 'remote'
     this.selectedRemote = [entry]
     this.remoteLastSelectedIndex = list.indexOf(entry)
     this._arrowNavPane = 'remote'
@@ -8919,14 +9365,11 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     //   根治：守卫下沉到**选择入口本身**，所有调用路径（click / single 打开 /
     //   拖拽后 click / 程序化）统一受保护，不再依赖调用方记得转发。
     if (this._rubberBand.shouldSuppressEntryClick(entry.fullPath)) return
-    // ★ 2026-10-09 审计根治：原写 `if (this.selectedRemote.length > 0) this.selectedRemote = []`
-    //   —— 只清了对侧的**选中集**，没清 `remoteLastSelectedIndex`（Shift 连选的锚点）。
-    //   而 computeSelection 的 Shift 分支正是用 lastIndex 算区间
-    //   ⇒ 「远程点第 5 行 → 本地点某行 → 回远程 Shift+点第 2 行」会从陈旧的第 5 行起算，
-    //     选中错误的行（状态栏显示 0 项已选，用户以为没选上）。
-    //   根治：改用 _dropSelection（既有正确实现，同时清选中集 + 锚点 + 方向键焦点），
-    //   不再自己手写半清理 —— 本类已有多处同类半清理，统一走它才不会再次漏项。
-    if (this.selectedRemote.length > 0) this._dropSelection('remote')
+    // ★ 2026-11-24（用户诉求「双栏要能同时选中」）：只清对侧连选上下文，**不再清对侧选中集**。
+    //   旧实现（2026-10-09）为避免「跨栏 Shift 连选沿用陈旧 lastIndex」改用 _dropSelection(对侧)，
+    //   代价是对侧选中集被一并清空 ⇒ 双栏永远只有一侧有选中（比对文件等功能无法使用）。
+    //   现由 _resetPeerSelectContext 只清锚点 + 方向键焦点，两栏各自保有自己的选中。
+    this._resetPeerSelectContext('remote')
     // ★ 2026-10-13 P1 修复：分组模式下 Shift 区间按**显示序**算（DOM 序 = 分组桶序），
     //   不再按扁平排序序切片——否则选中的是「排序序上相邻」而非「屏幕上相邻」的一批
     const displayOrder = this._displayEntryOrder('local')
@@ -9145,6 +9588,27 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   }
 
   /**
+   * ★ 2026-11-24（用户诉求「双栏要能同时选中」）：点选某一栏时只清**对侧的连选上下文**
+   *   （鼠标 Shift 锚点 + 方向键焦点），**保留对侧已选条目**。
+   *
+   *   ⛔ 旧实现走 _dropSelection(对侧)：连对侧选中集一起清 ⇒ 双栏永远只有一侧有选中，
+   *     右键「比对文件」（要求两侧各选一个文件）与「两栏各选一批分别操作」都用不了。
+   *   ✅ 锚点必须清：跨栏 Shift+点击若沿用陈旧 lastIndex，会从「另一栏上次点的第 N 行」
+   *     起算区间（2026-10-09 修过的问题，别退回去）。
+   *   ✅ 操作面已按 activePane 分流：_resolveTargetPane() 对「两侧均有选中」明确回落到
+   *     最后交互侧，所以双选不会让删除/复制/重命名点错目标。
+   */
+  private _resetPeerSelectContext(side: 'local' | 'remote' | 'rl'): void {
+    if (side === 'rl') {
+      this._rlLastSelectedIndex = null
+      return
+    }
+    if (side === 'local') this.localLastSelectedIndex = null
+    else this.remoteLastSelectedIndex = null
+    this._resetNavFocus(side)
+  }
+
+  /**
    * ★ 2026-10-19 P2-16：方向键「会不会真的移动焦点」的只读预判。
    *
    * 冒泡阶段的 `_handlePanelWindowHotkey` 明确写着「仅在真的发生移动时消费按键
@@ -9269,14 +9733,15 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     }
 
     if (side === 'local') {
-      if (this.selectedRemote.length) this.selectedRemote = []
+      // ★ 2026-11-24（双栏可同时选中）：方向键选择同样只清对侧连选上下文，保留对侧选中集
+      this._resetPeerSelectContext('remote')
       this.selectedLocal = entries
       this.localLastSelectedIndex = focusListIdx
       this._localNavFocusKey = focusRow.key
       this._localNavAnchorKey = anchorKey
       this._localNavCursorOn = true
     } else {
-      if (this.selectedLocal.length) this.selectedLocal = []
+      this._resetPeerSelectContext('local')
       this.selectedRemote = entries
       this.remoteLastSelectedIndex = focusListIdx
       this._remoteNavFocusKey = focusRow.key
@@ -9301,8 +9766,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     // ★ 2026-10-09 框选回归修复：同 selectLocal —— 守卫必须下沉到选择入口本身，
     //   否则框选后的 click 会用单选语义覆盖框选结果（远程侧同理）。
     if (this._rubberBand.shouldSuppressEntryClick(entry.fullPath)) return
-    // ★ 2026-10-09：同 selectLocal —— 必须连对侧锚点一起清，复用 _dropSelection
-    if (this.selectedLocal.length > 0) this._dropSelection('local')
+    // ★ 2026-11-24：同 selectLocal —— 只清对侧连选上下文，保留对侧选中集（双栏可同时选中）
+    this._resetPeerSelectContext('local')
     // ★ 2026-10-13 P1 修复：分组模式下 Shift 区间按**显示序**算（同 selectLocal）
     const displayOrder = this._displayEntryOrder('remote')
     const r = computeSelection(this.selectedRemote, entry, event, idx, this.remoteLastSelectedIndex, this.getFilteredRemoteEntries(), this._remoteSelectedPaths, displayOrder)
@@ -10268,6 +10733,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       case 'revealInExplorer': this.ctxRevealInExplorer(); break
       case 'chmod': this.ctxChmod(); break
       case 'details': this.ctxDetails(); break
+      // ★ 2026-11-24（用户诉求）：双栏各选一个文件 → 比对两侧内容
+      case 'compareFiles': void this.ctxCompareFiles(); break
       case 'copy': this.ctxClipboardCopy(); break
       case 'cut': this.ctxClipboardCut(); break
       case 'paste': this.ctxClipboardPaste(); break
@@ -10971,6 +11438,20 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       } catch (e) {
         log.warn('[SFTP+] drag-download: 传输记录起始写入失败：' + (e as Error)?.message)
       }
+      // ★ 2026-11-25（Hy4 flash）：「打包 ZIP」提示挪到这里 —— onServeStart 只在系统**真的
+      //   来 GET 本机端点**（文件确实要落盘）时触发。原来写在 dragstart 同步分支里，
+      //   用户只是把文件从本地栏拖到远程栏做**上传**也会弹，但他根本没拖出到系统、
+      //   也没有打包（传输记录里 N 条独立上传就是证据）⇒ 纯误报。
+      //   startLog 的 logIds 幂等 guard 保证提示只弹一次。
+      if (many) {
+        this.showToast(
+          this.i18n.t('notify.dragOutPacked', { count: files.length })
+          + ' · ' + this.i18n.t('notify.dragOutMultiAltHint', { count: files.length }),
+          7600,
+        )
+      } else if (landing !== name) {
+        this.showToast(this.i18n.t('notify.dragOutRenamed') + ' ' + landing, 5200)
+      }
     }
     const endLog = (r: { ok: boolean; bytes: number; error?: string }): void => {
       const patch = {
@@ -11009,17 +11490,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       ev.dataTransfer.effectAllowed = 'copy'
       log.info('[SFTP+] drag-download: prepared name=' + name + ' landing=' + landing
         + ' kind=' + kind + ' selected=' + entries.length + ' pack=' + (many ? 'zip' : 'single'))
-      if (many) {
-        // 明确告诉用户「不打包」的那条路：Chromium 一次拖拽只能落一个文件，
-        // 要 N 个独立文件必须走主进程 CF_HDROP（Alt 手势），不能默默丢一个 ZIP 了事。
-        this.showToast(
-          this.i18n.t('notify.dragOutPacked', { count: files.length })
-          + ' · ' + this.i18n.t('notify.dragOutMultiAltHint', { count: files.length }),
-          7600,
-        )
-      } else if (landing !== name) {
-        this.showToast(this.i18n.t('notify.dragOutRenamed') + ' ' + landing, 5200)
-      }
+      // ★ 2026-11-25（Hy4 flash）：⛔ 这里不再弹「已打包 ZIP」—— dragstart 阶段还不知道落手在哪，
+      //   拖到面板内就是上传/复制、根本不打包。提示已挪到 startLog（onServeStart = 系统真来 GET）。
       return true
     } catch (e) {
       log.warn('[SFTP+] drag-download: setData 失败：' + (e as Error)?.message)
@@ -11645,11 +12117,11 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     t.currentItemSize = currentItemSize
     t.itemDone = itemDone
     t.percent = t.bytesTotal > 0 ? Math.min(100, Math.round((bytesDone / t.bytesTotal) * 100)) : 0
-    // 简易速度：每 500ms 刷新一次（与 runtime 单文件传输的 500ms 窗口对齐）
+    // ★ 2026-11-23 P2：采样窗口从 500ms 降低到 300ms，与单文件通道同步
     const now = Date.now()
     const lastUpdate = (t as any)._lastSpeedUpdate || 0
     const lastBytes = (t as any)._lastBytes || 0
-    if (now - lastUpdate >= 500) {
+    if (now - lastUpdate >= 300) {
       const deltaBytes = bytesDone - lastBytes
       const deltaTime = Math.max(1, now - lastUpdate)
       // ★ 2026-09-26 修复（用户截图实测）：**必须先有上一次采样时刻，才能把它当窗口左端**。
@@ -11671,10 +12143,10 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       // 仅在有新进度时更新速率；delta=0 时保留上次速度（避免卡顿时闪烁为空）
       if (baselineOk && deltaBytes > 0) {
         t.speed = this._formatSpeed(deltaBytes, deltaTime)
-        // ★ 2026-09-26：数值速率（EMA 平滑）供「剩余时间」使用，见 transfer-coordinator 同处注释
+        // ★ 2026-11-23 P1：与单文件通道同步，EMA 权重从 0.65/0.35 改为 0.5/0.5
         const inst = (deltaBytes * 1000) / deltaTime
         const prevBps = Number(t.speedBps) || 0
-        t.speedBps = prevBps > 0 ? prevBps * 0.65 + inst * 0.35 : inst
+        t.speedBps = prevBps > 0 ? prevBps * 0.5 + inst * 0.5 : inst
       } else if (baselineOk) {
         // 连续零推进持续到阈值，就如实承认「现在没在动」——速度显示 0 B/s、speedBps 置 0
         // （剩余时间随之显示 ∞）。阈值与单文件通道共用同一个常量。
@@ -11710,6 +12182,20 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     if (!success) patch.failReason = reason ?? 'error'
     if (!(t.bytesTotal > 0) && t.bytesDone > 0) patch.size = t.bytesDone
     this.transferLog.update(logEntryId, patch)
+    
+    // ★ 2026-11-23：任务完成后触发按钮状态指示
+    if (this.transferLogButtonIndicator) {
+      if (success) {
+        // 成功：绿色常亮（直到用户点击查看）
+        this._allCompletedCount++
+      } else {
+        // 失败：红色常亮（优先级高于绿色，除非是用户主动取消）
+        if (reason !== 'cancelled') {
+          this._failedTransferCount++
+        }
+      }
+    }
+    this._safeDetect()
   }
 
   // ========== 传输 ==========
@@ -11762,15 +12248,17 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   protected async _doUpload(
     remotePath: string,
     localPath: string,
-    logOperation?: 'upload' | 'edit-upload',
+    logOperation?: 'upload',
     session?: any,
   ): Promise<boolean> {
     // ★ 2026-10-18 issue #27：session 归属参数化——左栏远程编辑保存回传用第二会话
     if (!session && !this.sftpSession) return false
-    return uploadLocalFile(this._byteTransferCtx(undefined, session), remotePath, localPath, {
+    // ★ 2026-11-24：过全局上传闸门——直传入口（重试/粘贴/编辑器保存/顶层单文件）
+    //   不能再绕开「上传并发数」，否则队列 3 个 + 直传 1 个 = 4 条流并发。
+    return this._upGate.run(() => uploadLocalFile(this._byteTransferCtx(undefined, session), remotePath, localPath, {
       track: true,
       logOperation,
-    })
+    }))
   }
 
   /** 上传文件（不记录传输日志，文件夹内部使用）
@@ -11784,18 +12272,22 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     onProgress?: (bytes: number) => void,
   ): Promise<boolean> {
     if (!this.sftpSession) return false
-    let up: LocalPathFileUpload | null = null
-    const timer = onProgress
-      ? setInterval(() => { if (up) onProgress(Number(up.getCompletedBytes?.()) || 0) }, 400)
-      : null
-    try {
-      return await uploadLocalFile(this._byteTransferCtx(), remotePath, localPath, {
-        exposeCancel: true,
-        onTransfer: (u) => { up = u },
-      })
-    } finally {
-      if (timer !== null) clearInterval(timer)
-    }
+    // ★ 2026-11-24：目录内子文件（不记日志）同样过全局闸门——否则「3 个目录任务 x 每个 3 文件」
+    //   会叠加出 9 条并发流；现在全局同时在传的文件数始终 = 设置值。
+    return this._upGate.run(async () => {
+      let up: LocalPathFileUpload | null = null
+      const timer = onProgress
+        ? setInterval(() => { if (up) onProgress(Number(up.getCompletedBytes?.()) || 0) }, 400)
+        : null
+      try {
+        return await uploadLocalFile(this._byteTransferCtx(), remotePath, localPath, {
+          exposeCancel: true,
+          onTransfer: (u) => { up = u },
+        })
+      } finally {
+        if (timer !== null) clearInterval(timer)
+      }
+    })
   }
 
   /**
@@ -11811,9 +12303,10 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     remotePath: string, localPath: string, mode?: number, size?: number, session?: any,
   ): Promise<boolean> {
     if (!session && !this.sftpSession) return false
-    return downloadRemoteFile(this._byteTransferCtx(undefined, session), remotePath, localPath, mode, size, {
+    // ★ 2026-11-24：过全局下载闸门（与 _doUpload 对称，详见 _upGate 注释）
+    return this._dlGate.run(() => downloadRemoteFile(this._byteTransferCtx(undefined, session), remotePath, localPath, mode, size, {
       track: true,
-    })
+    }))
   }
 
   /** 下载文件（不记录传输日志，文件夹内部使用）
@@ -11829,18 +12322,21 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     onProgress?: (bytes: number) => void,
   ): Promise<boolean> {
     if (!this.sftpSession) return false
-    let dl: LocalPathFileDownload | null = null
-    const timer = onProgress
-      ? setInterval(() => { if (dl) onProgress(Number(dl.getCompletedBytes?.()) || 0) }, 400)
-      : null
-    try {
-      return await downloadRemoteFile(this._byteTransferCtx(), remotePath, localPath, mode, size, {
-        exposeCancel: true,
-        onTransfer: (d) => { dl = d },
-      })
-    } finally {
-      if (timer !== null) clearInterval(timer)
-    }
+    // ★ 2026-11-24：目录内子文件（不记日志）同样过全局下载闸门（与 _doUploadRaw 对称）
+    return this._dlGate.run(async () => {
+      let dl: LocalPathFileDownload | null = null
+      const timer = onProgress
+        ? setInterval(() => { if (dl) onProgress(Number(dl.getCompletedBytes?.()) || 0) }, 400)
+        : null
+      try {
+        return await downloadRemoteFile(this._byteTransferCtx(), remotePath, localPath, mode, size, {
+          exposeCancel: true,
+          onTransfer: (d) => { dl = d },
+        })
+      } finally {
+        if (timer !== null) clearInterval(timer)
+      }
+    })
   }
 
   /** ★ 2026-08-11：tar 打包通道下载 tar 包（不产生 UI 条目）；
@@ -11899,7 +12395,26 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
         const msg = this.i18n.t('notify.downloadFailed', { name })
         try { this.notifications?.error?.(msg, '') } catch { /* ignore */ }
       },
+      // ★ 2026-11-24：传输/浏览优先级——每块读写前让路（0 = 不让路，即传输优先）
+      browsePace: () => this._browsePaceMs(),
     }
+  }
+
+  /**
+   * ★ 2026-11-24：当前带宽优先级下，每个数据块应该让路的毫秒数。
+   *   transfer：0 —— 不节流，与升级前行为完全一致（默认）；
+   *   browse：固定 12ms —— 浏览优先，传输速度略降但 readdir/stat 能及时插队；
+   *   smart：最近 3s 内有浏览请求才 12ms，浏览一停立即回到 0（全速）。
+   * 文案与设置页选项一一对应（见 transferTrafficMode）。
+   */
+  private _browsePaceMs(): number {
+    if (this._transferTrafficMode === 'browse') return SftpFloatingPanel.BROWSE_PACE_MS
+    if (this._transferTrafficMode === 'smart') {
+      return (Date.now() - this._lastBrowseRequestAt) < SftpFloatingPanel.BROWSE_ACTIVE_WINDOW_MS
+        ? SftpFloatingPanel.BROWSE_PACE_MS
+        : 0
+    }
+    return 0
   }
 
   // ========== 冲突处理 ==========
@@ -11939,30 +12454,6 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       this.transfersMinimized = false
       this.transfersHidden = false
     }
-  }
-
-  protected _logEditorTransfer(
-    operation: 'edit-upload' | 'edit-download',
-    remotePath: string,
-    localPath: string,
-    size: number,
-    success: boolean,
-    startTime: number,
-    failReason?: TransferLogEntry['failReason'],
-  ): void {
-    const now = Date.now()
-    this.transferLog.add({
-      operation,
-      localPath,
-      remotePath,
-      profileName: this.profile?.name || undefined,
-      success,
-      size,
-      duration: now - startTime,
-      startTime,
-      endTime: now,
-      failReason,
-    })
   }
 
   /**
@@ -12024,6 +12515,151 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     await this._transferRuntime.resumeTransfer(entry)
   }
 
+  /** ★ 2026-11-23：传输记录面板的暂停/恢复/取消（转发到底部面板逻辑） */
+  _handlePauseTransfer(t: PanelTransferItem): void {
+    this.pauseTransfer(t)
+  }
+
+  _handleResumeTransfer(t: PanelTransferItem): void {
+    this.resumeTransfer(t)
+  }
+
+  _handleCancelTransfer(t: PanelTransferItem): void {
+    this.cancelTransfer(t)
+  }
+
+  /** ★ 2026-11-24：本面板正在重试的源记录 id（防连点/防重复发起）。
+   *  不落盘——「进行中」只是瞬时状态，面板重开后自然失效；落盘的是结果 retryResult。 */
+  private readonly _retryingIds = new Set<string>()
+
+  /** ★ 2026-11-24：传输记录失败重试——把失败条目按原路径重新发起传输。
+   *  走队列入口 `_streamUploadOne/_streamDownloadOne`（与多选/拖拽同一条通道）：
+   *  受上传/下载并发数约束、超限时显示「排队中」，且叶子仍过全局闸门。
+   *  每次重试都是一次新尝试（新建一条待传记录，原失败记录保留）。
+   *  remote-copy/local-copy 不提供重试（见对话框 _retryState），此方法只处理上传/下载。
+   *
+   *  ★ 同日增强（用户诉求：重复点击要有提示、成功后重试应不可用）：
+   *   ① 同目标已在传输/本次重试已发起 → toast「该文件正在传输中，请稍候」并不再发起
+   *      （否则两条流并发写同一个远端文件）；
+   *   ② 每次发起前把 retryAttempts 写回源记录，toast 带上「第 N 次」（点一次有一次反馈）；
+   *   ③ 传输结束后把 retryResult 写回源记录：success → 对话框隐藏 ↻、改显「已重试成功」；
+   *      failed → 保留 ↻ 允许再试（重试本身也可能又失败）。 */
+  async _handleRetryTransfer(entry: TransferLogEntry): Promise<void> {
+    const op = entry.operation
+    const direction: 'upload' | 'download' | null =
+      (op === 'upload' || op === 'edit-upload') ? 'upload'
+      : (op === 'download' || op === 'edit-download') ? 'download'
+      : null
+    if (!direction) return
+    // ① 重复点击/同目标在传 —— 必须显式提示：静默 return 会让用户以为按钮坏了
+    const name = entry.displayName || this.getLogFileName(entry)
+    if (this._isTargetInFlight(entry, direction)) {
+      this.showToast(this.i18n.t('transfer.retryInFlight', { name }), 3200)
+      return
+    }
+    // 会话与连接归属检查：日志可跨连接查看（「全部连接」筛选），会话不对时重试必失败
+    if (!this.sftpSession) {
+      this.showToast(this.i18n.t('transfer.retryNoSession'))
+      return
+    }
+    if (entry.profileName && this.profile?.name && entry.profileName !== this.profile.name) {
+      this.showToast(this.i18n.t('transfer.retryWrongProfile', { name: entry.profileName }))
+      return
+    }
+    // 已重试成功过：对话框已不显示 ↻（这里再兜一层，防旧视图/程序化调用）
+    if (entry.retryResult === 'success') return
+
+    // ★ 2026-11-25（Hy4 flash）：手动重试也要走冲突检测 —— 原来重试直接续传，
+    //   目标已有同名文件时静默覆盖、完全不提醒（用户实测）。这里弹面板内确认框，
+    //   用户选「取消/跳过」就不发起；检测失败按「不冲突」继续，避免卡住重试。
+    if (direction === 'upload' && entry.localPath && entry.remotePath) {
+      try {
+        const st = fsSync.statSync(entry.localPath)
+        const r = await this._transferCoordinator?.checkUploadConflict(entry.remotePath, entry.localPath, st.size, st.mtimeMs)
+        if (r?.kind === 'conflict' && !(await this.askConfirm(this.i18n.t('transfer.retryConflictAsk')))) return
+      } catch { /* 检测失败不阻断重试 */ }
+    }
+
+    // ② 先记「第 N 次尝试」再发起：即使传输中途面板关闭，重开记录里也能看到尝试次数
+    const attempt = (entry.retryAttempts ?? 0) + 1
+    this._retryingIds.add(entry.id)
+    try { this.transferLog.update(entry.id, { retryAttempts: attempt }) } catch { /* 记录可能已被清除 */ }
+    this.showToast(this.i18n.t('transfer.retryStarted', { name, count: attempt }), 3200)
+
+    // ★ 刚取消过同路径排队任务（10s TTL 内）会残留粘性取消标记，trackTransfer 认领前会被
+    //   拦截静默 abort —— 重试是新传输意图，先清掉旧标记（与排队入口口径一致，见协调器注释）
+    this._transferRuntime.clearQueuedCancel(direction, entry.localPath, entry.remotePath)
+    if (!entry.localPath || !entry.remotePath) {
+      log.warn('[retry] log entry missing path, skip:', entry.id)
+      return
+    }
+    // ★ 2026-11-24：改走**队列**（原先直传 _doUpload/_doDownload，绕过上传/下载并发限制——
+    //   用户实测「并发设 3 却同时传 4 个」：3 个队列任务 + 1 个重试直传）：
+    //   ① 超过并发数时在传输列表显示「排队中」（有位可看，不会静默卡住）；
+    //   ② 精确目标尾参保证冲突改名后的记录（xxx (2).tar）仍传回原路径，
+    //      下载侧也不会被 dedupe/转写改到别的文件名。
+    const running = direction === 'upload'
+      ? this._streamUploadOne(entry.localPath, path.posix.dirname(entry.remotePath), entry.remotePath)
+      : this._streamDownloadOne(
+        {
+          name: path.posix.basename(entry.remotePath),
+          fullPath: entry.remotePath,
+          size: entry.size ?? 0,
+          isDirectory: false,
+        } as SFTPFile,
+        entry.localPath ? path.dirname(entry.localPath) : undefined,
+        false,
+        entry.localPath,
+      )
+    void running.then((ok) => {
+      // ③ 结果回写到**源条目**：成功 → 隐藏 ↻ 改显「已重试成功」；失败 → 保留 ↻ 允许再试
+      try {
+        this.transferLog.update(entry.id, { retryResult: ok ? 'success' : 'failed', retriedAt: Date.now() })
+      } catch { /* ignore */ }
+    }).catch((e) => {
+      log.warn('[retry] transfer threw:', e)
+      try {
+        this.transferLog.update(entry.id, { retryResult: 'failed', retriedAt: Date.now() })
+      } catch { /* ignore */ }
+    }).finally(() => {
+      this._retryingIds.delete(entry.id)
+      this._safeDetect()
+    })
+  }
+
+  /** 同目标（同方向 + 两端完整路径）是否已在传输/排队。
+   *  与对话框 _retryState 的 in-flight 判定同口径；额外看 _retryingIds，
+   *  覆盖「已点击但传输条目尚未入列表」的微小窗口。 */
+  private _isTargetInFlight(entry: TransferLogEntry, direction: 'upload' | 'download'): boolean {
+    if (this._retryingIds.has(entry.id)) return true
+    for (const t of this.transfers) {
+      if (t.direction !== direction) continue
+      if (t.localPath === entry.localPath && t.remotePath === entry.remotePath) return true
+    }
+    return false
+  }
+
+  /**
+   * ★ 2026-11-24（用户诉求）：传输记录右键菜单「删除此条记录」。
+   *
+   *   - pending（传输中/队列中）不删：对话框菜单项已置灰，这里再兜一层。与「清除」按钮
+   *     只算已结束记录同口径——删掉在传记录会让后续 update(id) 落到空处（状态无处落账）。
+   *   - remove(id) 自带 tombstone + 立即 save()，不会被 save() 的多窗口合并逻辑复活。
+   *   - 删完若「连接筛选」指向的选项已消失（该连接最后一条记录被删），复位「全部连接」；
+   *     否则筛选值停在已消失的选项上 → 列表恒空且看不出原因（与 clearLog 尾部同口径）。
+   */
+  _handleDeleteLogEntry(entry: TransferLogEntry): void {
+    if (!entry || entry.pending || !entry.id) return
+    const name = entry.displayName || this.getLogFileName(entry)
+    if (!this.transferLog.remove(entry.id)) return
+    if (this.logFilterProfile && !this.logProfileNames.includes(this.logFilterProfile)) {
+      this.logFilterProfile = ''
+    }
+    const tip = this.i18n.t('transfer.deleteEntryDone')
+    this.showToast(name ? `${name} — ${tip}` : tip)
+    this._safeDetect()
+  }
+
   /**
    * 内部：执行续传操作
    * 功能描述：用新的 transfer 适配器从指定 offset 继续传输
@@ -12056,6 +12692,17 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       if (r) refs.add(r)
     }
     this._transferRuntime.clearTransfers()
+    // ★ 2026-11-24（用户要求「重启后继续传输任务」）：排队队列必须一并清空。
+    //   ① 不清空 ⇒ 心跳自愈/关闭面板后残留条目会在下一次 pump 时「复活」，
+    //      与清单恢复出来的同一条任务形成**双份传输**（恢复时 transfers 已被清空，去重拦不住）；
+    //   ② 出队前必须先 finish 释放 Promise（并标 failed）：_streamUploadOne / _streamDownloadOne
+    //      返回的 Promise 只在 finish 里 resolve，直接清空会让调用方 await 永远挂住。
+    for (const q of this._upQueue.splice(0)) {
+      try { q.entry.failed = true; q.finish() } catch { /* ignore */ }
+    }
+    for (const q of this._dlQueue.splice(0)) {
+      try { q.entry.failed = true; q.finish() } catch { /* ignore */ }
+    }
     for (const r of refs) cancelAllInFlight(r)
   }
 
@@ -13428,7 +14075,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   // ========== 传输日志 ==========
   get transferLogTotalCount(): number {
     return this.transferLog.filter({
-      profileName: this.profile?.name || undefined,
+      profileName: this._logFilterProfileName,
     }).length
   }
 
@@ -13438,23 +14085,44 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
    *   都不该让按钮可点（点了也清不掉任何东西）。
    */
   get transferLogClearableCount(): number {
-    return this.transferLog.countClearable(this.profile?.name || undefined)
+    // ★ 2026-11-25（Hy4 flash）：改为跟随**当前连接筛选**——原来只算当前面板连接，
+    //   用户在「全部连接」下看到 N 条记录却因当前连接没有记录而禁用清除（用户实测报障）。
+    //   undefined = 全部连接，与 _logFilterProfileName / clearLog 同口径（所见即所清）。
+    return this.transferLog.countClearable(this._logFilterProfileName)
+  }
+
+  /**
+   * ★ 2026-11-24 修复（修改人：DD1024z）：「全部连接」筛选。
+   *
+   *   对话框里「全部连接」选项的 value 是空字符串，而此前实现写的是
+   *   `this.logFilterProfile || this.profile?.name` —— 空串是 falsy，会被
+   *   fallback 成当前连接名，于是选「全部连接」实际仍只显示当前连接的记录
+   *   （与 2026-10-25 注释「空字符串表示全部连接」的意图相反）。
+   *   「共 N 条」的 totalCount 与列表必须同口径，两处共用本 getter。
+   */
+  private get _logFilterProfileName(): string | undefined {
+    if (this.logFilterProfile === '') return undefined
+    return this.logFilterProfile || this.profile?.name || undefined
   }
 
   get filteredTransferLogs(): TransferLogEntry[] {
     const filter: {
       operation?: TransferLogEntry['operation']
       success?: boolean
+      pending?: boolean
       profileName?: string
       since?: number
       until?: number
     } = {
       operation: this.logFilterOp || undefined,
       // ★ 2026-10-25：「全部连接」筛选——空字符串表示全部连接，否则按指定连接筛选
-      profileName: this.logFilterProfile || this.profile?.name || undefined,
+      // ★ 2026-11-24 修复：空串不再被 fallback 成当前连接名（见 _logFilterProfileName）
+      profileName: this._logFilterProfileName,
       ...this._getLogTimeBounds(),
     }
-    if (this.logFilterStatus === 'success') filter.success = true
+    // ★ 2026-11-24：状态筛选新增「传输中」——只保留 pending（未结束）条目
+    if (this.logFilterStatus === 'pending') filter.pending = true
+    else if (this.logFilterStatus === 'success') filter.success = true
     else if (this.logFilterStatus === 'failed') filter.success = false
     return this.transferLog.filter(filter)
   }
@@ -13502,9 +14170,31 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     if (!this.showTransferLog) {
       // 即将打开 → 先从 localStorage 重新加载最新日志
       this.transferLog.reload()
+      // ★ 2026-11-24：优先显示「当前连接」的记录（无归属记录时回退全部连接）
+      this.logFilterProfile = this._defaultLogFilterProfile()
+
+      // ★ 2026-11-23：打开传输记录时，清除所有状态指示（表示“已读”）
+      this._allCompletedCount = 0
+      this._failedTransferCount = 0
+
       this._safeDetect()
     }
     this.showTransferLog = !this.showTransferLog
+  }
+
+  /**
+   * ★ 2026-11-24（修改人：DD1024z）：传输记录面板打开时的默认连接筛选。
+   *
+   *   用户诉求：打开面板应优先看到「当前连接」的传输记录，而不是全部连接的混排。
+   *   当前连接名下有**明确归属**的记录时才用它；否则回退「全部连接」——因为这时：
+   *   ① 列表必定为空（打开即空白，用户难判断是没记录还是筛错了）；
+   *   ② 下拉框里还没有该连接名的选项，ngModel 取值无匹配项会显示空白。
+   *   每次打开都重新判定（不缓存）：连接筛选只对本次查看生效。
+   */
+  private _defaultLogFilterProfile(): string {
+    const myName = this.profile?.name
+    if (!myName) return ''
+    return this.transferLog.getAll().some(l => l.profileName === myName) ? myName : ''
   }
 
   /** 当前导出格式（json / csv） */
@@ -13538,11 +14228,12 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     //   按钮已 disabled，这里再兜一层：避免键盘触发或程序化调用弹出一个「什么都清不掉」的确认框。
     if (this.transferLogClearableCount <= 0) return
     // await 前快照归属（确认框挡住期间用户可能在别的面板清了同一份存储）
-    const profileName = this.profile?.name
+    // ★ 2026-11-25（Hy4 flash）：快照的是**筛选中的连接**（全部连接 = undefined），
+    //   与按钮计数同口径。原来是 this.profile?.name，导致「全部连接」视图里点清除只清当前连接。
+    const profileName = this._logFilterProfileName
     if (!(await this.askConfirm(this.i18n.t('transfer.clearConfirm')))) return
-    // ★ 异步后按快照复核，不按「此刻是否还有记录」猜：被确认框挡住这段时间里
-    //   另一面板可能已清空 / 当前连接的记录可能已被替换。
-    if (this.transferLogClearableCount <= 0) return
+    // ★ 异步后按快照复核，不按 getter（getter 会读此刻的筛选值，若期间被改动就与快照不一致）。
+    if (this.transferLog.countClearable(profileName) <= 0) return
     if (profileName) {
       this.transferLog.clearProfile(profileName)
     } else {
@@ -13573,11 +14264,12 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     if (side === 'local') {
       if (this.localClickTimer) { clearTimeout(this.localClickTimer); this.localClickTimer = null }
       if (!this._localSelectedPaths.has(entry.fullPath)) {
-        this.selectedLocal = [entry as any]; this.selectedRemote = []
+        // ★ 2026-11-24（双栏可同时选中）：右键只重写**本侧**选中，不再清对侧
+        this.selectedLocal = [entry as any]
         this.localLastSelectedIndex = this.getFilteredLocalEntries().findIndex(e => e.fullPath === entry.fullPath)
       }
     } else if (side === 'rl') {
-      // ★ 2026-10-19：rl 选中集独立（_rlSelected），并清掉另一栏的选中，保持单栏选中模型
+      // ★ 2026-10-19：rl 选中集独立（_rlSelected）；★ 2026-11-24：不再清另一栏选中（双栏可同时选中）
       // ★ 2026-10-19 P2-8：此前这里算了 findIndex 却 `void` 丢弃 ⇒ `_rlLastSelectedIndex`
       //   一直停在上一次点击的（可能已因刷新而失效的）下标上，rl 栏右键之后 Shift 连选
       //   的锚点陈旧/退化。现在把下标真正写进锚点（左右栏早已这么做了）。
@@ -13588,13 +14280,13 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       } else {
         this._rlSelected = [entry as any]
         this._syncRlSelPaths()
-        this.selectedLocal = []
-        this.selectedRemote = []
+        // ★ 2026-11-24：不再清左右栏选中（双栏可同时选中）
       }
     } else {
       if (this.remoteClickTimer) { clearTimeout(this.remoteClickTimer); this.remoteClickTimer = null }
       if (!this._remoteSelectedPaths.has(entry.fullPath)) {
-        this.selectedRemote = [entry as any]; this.selectedLocal = []
+        // ★ 2026-11-24（双栏可同时选中）：右键只重写**本侧**选中，不再清对侧
+        this.selectedRemote = [entry as any]
         this.remoteLastSelectedIndex = this.getFilteredRemoteEntries().findIndex(e => e.fullPath === entry.fullPath)
       }
     }
@@ -13978,6 +14670,27 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
 
   /** 模板绑定：当前侧是否单选 */
   get _ctxSingleSelected(): boolean { return this._ctxSelected.length === 1 }
+
+  /**
+   * ★ 2026-11-24（用户诉求）：**对端栏**的选中集。
+   *   按对端槽位取（与 _ctxSelected 对称）——左栏切远程时数据仍在 selectedLocal 槽里，
+   *   所以两者必须用同一套槽位映射，不能按「本地/远程」字面去猜。
+   */
+  private get _ctxPeerSelected(): Array<LocalEntry | SFTPFile> {
+    const peer = this._ctxPeerPane
+    if (peer === 'remote') return this.selectedRemote
+    if (peer === 'rl') return this._rlSelected
+    return this.selectedLocal
+  }
+
+  /** 模板绑定：对端恰好选中 1 个**文件**（目录不算）——决定「比对文件」是否出现 */
+  get _ctxPeerSingleFileSelected(): boolean {
+    // ★ 2026-11-24：单栏布局必须返回 false —— 另一栏被卸掉（用户既看不到也选不到），
+    //   但切布局前留在槽位里的旧选中不会自动清空，不加这道守卫菜单项会在单栏下凭空出现
+    if (this._effectiveLayout === 'single') return false
+    const sel = this._ctxPeerSelected
+    return sel.length === 1 && !sel[0].isDirectory
+  }
   /** 右键菜单「分组依据」当前值：rl 取独立分组状态，不再与左栏本地串改 */
   get _ctxGroupBy(): string {
     if (this.contextMenuPane === 'rl') return this.rlGroupBy
@@ -13993,6 +14706,141 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   /** 检查当前右键菜单面板是否有选中项 */
   hasContextSelection(): boolean {
     return this._ctxSelected.length > 0
+  }
+
+  /** ★ 2026-11-24：端点显示名（与 _enqueueEndpointConflict 的 labelOf 同一口径） */
+  private _endpointLabel(ep: PaneEndpoint): string {
+    if (ep.isLocal) return this.i18n.t('pane.local')
+    return ep.side === 'local' ? (this._leftHostLabel || '') : (this.hostInfo || '')
+  }
+
+  /**
+   * ★ 2026-11-24（用户诉求）：取面板摘要服务（与冲突对话框共用同一实例，缓存共享）。
+   *
+   *   ⚠ 刻意**不检查** `_conflictDigestEnabled`：那个开关管的是「冲突检测要不要自动算摘要」，
+   *   而「比对文件」是用户显式点出来的动作 —— 关掉自动摘要不等于拒绝显式比对请求。
+   *   （`_computeConflictDigests` 自己的开关判定原样保留。）
+   */
+  private _ensureDigestSvc(): ContentDigestService {
+    const key = `${this._conflictDigestAlgo}|${this._conflictDigestMaxSizeMB}`
+    if (!this._panelDigestSvc || this._panelDigestSvcKey !== key) {
+      this._panelDigestSvc = new ContentDigestService(() => this.sshSession ?? null, {
+        algo: this._conflictDigestAlgo,
+        maxBytes: this._conflictDigestMaxSizeMB * 1024 * 1024,
+      })
+      this._panelDigestSvcKey = key
+    }
+    return this._panelDigestSvc
+  }
+
+  /** ★ 2026-11-24：关闭比对对话框，并作废尚未回填的异步结果 */
+  closeCompareDialog(): void {
+    this._compareSeq++
+    this.compareVisible = false
+    this.compareData = null
+    this._safeDetect()
+  }
+
+  /**
+   * ★ 2026-11-24（用户诉求）：双栏各选中一个文件时，比对两侧内容是否相同。
+   *
+   * 流程：
+   *   ① 取本栏 / 对端各 1 个**文件**（目录不比，多选不猜）；
+   *   ② **先弹框再算摘要**（verdict='pending'）——大文件两端 hash 可能数秒，
+   *      不能让用户点了菜单后看不到任何反应；
+   *   ③ 大小不同 ⇒ 直接判「内容不同」，**不跑 hash**（省掉两端的完整读盘 / 远端读文件）；
+   *      大小相同 ⇒ 两端并行求摘要；任一端拿不到就判「无法比对」，绝不猜（与 digest.ts 同一原则）；
+   *   ④ 回填前校验序号：用户关掉框又发起新一次比对时，旧结果不能串到新框里。
+   */
+  async ctxCompareFiles(): Promise<void> {
+    if (this._ctxSelected.length !== 1 || this._ctxPeerSelected.length !== 1) return
+    const a = this._ctxSelected[0]
+    const b = this._ctxPeerSelected[0]
+    if (a.isDirectory || b.isDirectory) return
+
+    const epA = this._paneEndpoint(this.contextMenuPane)
+    const epB = this._paneEndpoint(this._ctxPeerPane)
+    if (!epA || !epB) {
+      this.showToast(this.i18n.t('compare.endpointUnavailable'), 4200)
+      return
+    }
+
+    const toSide = (entry: LocalEntry | SFTPFile, ep: PaneEndpoint): CompareSideInfo => {
+      // LocalEntry 用 mtimeMs；SFTPFile 用 modified(Date)。两者都取不到时按 0 处理，
+      // 仅影响展示与摘要缓存失效判定，不影响比对结论本身。
+      const rawM = (entry as LocalEntry).mtimeMs
+      const mtimeMs = Number.isFinite(rawM)
+        ? Number(rawM)
+        : ((entry as SFTPFile).modified instanceof Date ? (entry as SFTPFile).modified.getTime() : 0)
+      return {
+        name: entry.name,
+        path: entry.fullPath,
+        size: Number((entry as any).size) || 0,
+        mtimeMs,
+        isRemote: !ep.isLocal,
+        hostLabel: this._endpointLabel(ep),
+        digest: null,
+      }
+    }
+
+    const seq = ++this._compareSeq
+    const info: CompareFilesInfo = {
+      left: toSide(a, epA),
+      right: toSide(b, epB),
+      verdict: 'pending',
+      reason: null,
+      algo: this._conflictDigestAlgo,
+      maxSizeMB: this._conflictDigestMaxSizeMB,
+    }
+    this.compareData = info
+    this.compareVisible = true
+    this._safeDetect()
+
+    // ③-a 大小不同：定论，不必算 hash
+    if (info.left.size !== info.right.size) {
+      info.verdict = 'different'
+      info.reason = 'size'
+      this._safeDetect()
+      return
+    }
+
+    // ③-b 超过单文件摘要上限：不算 hash，如实告知
+    const maxBytes = this._conflictDigestMaxSizeMB * 1024 * 1024
+    if (info.left.size > maxBytes) {
+      info.verdict = 'unknown'
+      info.reason = 'too-large'
+      this._safeDetect()
+      return
+    }
+
+    const svc = this._ensureDigestSvc()
+    try {
+      const [dA, dB] = await Promise.all([
+        epA.isLocal
+          ? svc.localDigest(info.left.path, info.left.size, info.left.mtimeMs)
+          : svc.remoteDigest(info.left.path, info.left.size, info.left.mtimeMs, epA.ssh),
+        epB.isLocal
+          ? svc.localDigest(info.right.path, info.right.size, info.right.mtimeMs)
+          : svc.remoteDigest(info.right.path, info.right.size, info.right.mtimeMs, epB.ssh),
+      ])
+      // ④ 已被新一次比对 / 关闭取代：丢弃本次结果
+      if (seq !== this._compareSeq) return
+      info.left.digest = dA
+      info.right.digest = dB
+      if (dA && dB) {
+        info.verdict = dA === dB ? 'same' : 'different'
+        info.reason = 'digest'
+      } else {
+        info.verdict = 'unknown'
+        info.reason = 'digest-unavailable'
+      }
+    } catch (e) {
+      if (seq !== this._compareSeq) return
+      log.warn('[compare-files] digest failed:', e)
+      info.verdict = 'unknown'
+      info.reason = 'digest-unavailable'
+    }
+    this._safeDetect()
   }
 
   /** 获取当前上下文的选中项列表 */
@@ -14264,7 +15112,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       this.showToast(this.i18n.t('notify.notConnectedUpload'))
       return
     }
-    const items = this.getContextSelection() as LocalEntry[]
+    const items = sortedByNameNatural(this.getContextSelection() as LocalEntry[])
     if (!items.length) return
     // ★ 2026-08-10：并行入队（非串行 await），全部条目立即预注册到传输列表，
     //   实际并发由 _streamUploadOne 内部调度泵限制；默认上传路径（远程目标目录）优先
@@ -14300,7 +15148,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       this.showToast(this.i18n.t('notify.notConnectedDownload'))
       return
     }
-    const items = this.getContextSelection() as SFTPFile[]
+    const items = sortedByNameNatural(this.getContextSelection() as SFTPFile[])
     if (!items.length) return
     // ★ 2026-08-10：并行入队（非串行 await），全部条目立即预注册到传输列表，
     //   实际并发由 _streamDownloadOne 内部调度泵限制；默认下载路径（本地目标目录）优先
@@ -14353,7 +15201,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       this.showToast(this.i18n.t('notify.notConnectedDownload'))
       return
     }
-    const items = this.getContextSelection() as SFTPFile[]
+    const items = sortedByNameNatural(this.getContextSelection() as SFTPFile[])
     if (!items.length) return
     let dir = ''
     try {
@@ -14413,7 +15261,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       return
     }
     if (srcEp.isLocal && dstEp.isLocal) { await this._ctxCopyToPeerLocal(dstEp); return }
-    const items = this.getContextSelection()
+    const items = sortedByNameNatural(this.getContextSelection())
     if (!items.length) return
     // 目标目录：默认路径只在「方向与落点 FS 匹配」时使用（上传默认=远程目录、下载默认=本机目录）；
     // 远程↔远程没有方向（★ 2026-10-21 起菜单文案显示「上传」，但语义仍是「推到另一栏」），
@@ -14563,6 +15411,172 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     await this._ctxTransferToPeer('transfer')
   }
 
+  // ========== 重启后继续排队任务（★ 2026-11-24，用户要求） ==========
+  /**
+   * ★ 2026-11-24（用户原话：「队列中的传输任务，是否支持下次重启Tabby后继续呢？
+   *   也许要增加多一个配置？『重启后继续传输任务』？」）
+   *
+   * 只持久化「仍在排队、尚未开始传」的条目（`_upQueue` / `_dlQueue` 里且 transfers 仍持有占位、
+   * 非 r2r）。已经开始传的不写入 —— 重启时它们仍按现状记「中断」，不自动续传：
+   * 半截临时文件（.tabby-upload / .tmp）是否可信取决于对端状态，自动续传比重新排队风险更大。
+   *
+   * ⛔ 存储键按 `_hostKey` 分槽：多台机器/多个账号的排队任务不会互相串。
+   */
+  private _queuedTransfersStorageKey(): string {
+    try {
+      const host = this._hostKey
+      return host ? `${SftpFloatingPanel.QUEUED_TRANSFERS_KEY}.${host}` : ''
+    } catch { return '' }
+  }
+
+  /** 删除已存清单（开关关闭 / 用户确认关闭面板时调用） */
+  private _clearPersistedQueuedTransfers(): void {
+    const key = this._queuedTransfersStorageKey()
+    if (!key) return
+    try { localStorage.removeItem(key) } catch { /* ignore */ }
+  }
+
+  /**
+   * 把当前队列快照写入 localStorage（幂等：空队列等同于删除清单）。
+   * 调用点：入队后 / 出队后 / 取消排队条目 / 面板销毁前。
+   */
+  private _persistQueuedTransfers(): void {
+    // ★ 2026-11-24：恢复循环期间禁写 —— 否则用「已入队的那部分」盖掉剩余未入队条目（见 _restoringQueue）
+    if (this._restoringQueue) return
+    const key = this._queuedTransfersStorageKey()
+    if (!key) return
+    try {
+      if (!this._resumeQueueOnRestart) {
+        try { localStorage.removeItem(key) } catch { /* ignore */ }
+        return
+      }
+      const items: Array<{ d: 'upload' | 'download'; lp: string; rp: string; rd: string; f: boolean; s?: number }> = []
+      const seen = new Set<string>()
+      // 占位条目可能已被取消（不在 transfers 里）；转一次 Set 避免每项都跑一遍 includes
+      const live = new Set(this.transfers)
+      // 上限 200 条 / 单路径 4096 字符：localStorage 也有配额，被手改过的清单也不能把内存撑爆
+      const MAX_ITEMS = 200
+      const MAX_PATH = 4096
+      const collect = (d: 'upload' | 'download', lp: string, rp: string, rd: string, f: boolean, s?: number): void => {
+        if (items.length >= MAX_ITEMS) return
+        if (!lp || !rp || lp.length > MAX_PATH || rp.length > MAX_PATH) return
+        const k = `${d}|${lp}|${rp}`
+        if (seen.has(k)) return
+        seen.add(k)
+        items.push({ d, lp, rp, rd, f: !!f, ...(Number(s) > 0 ? { s: Number(s) } : {}) })
+      }
+      for (const q of this._upQueue) {
+        // r2r 依赖两端会话，跨重启无法恢复；已被用户取消的条目（transfers 不再持有）不算排队
+        if (q.r2r || !live.has(q.entry)) continue
+        collect('upload', q.localPath, q.entry.remotePath, q.remoteDir, !!q.entry.isFolder, q.entry.bytesTotal)
+      }
+      for (const q of this._dlQueue) {
+        if (q.r2r || !live.has(q.entry)) continue
+        collect('download', q.entry.localPath, q.file.fullPath, path.dirname(q.entry.localPath),
+          !!q.entry.isFolder, q.entry.bytesTotal)
+      }
+      if (!items.length) {
+        try { localStorage.removeItem(key) } catch { /* ignore */ }
+        return
+      }
+      localStorage.setItem(key, JSON.stringify({ v: 1, savedAt: Date.now(), items }))
+    } catch (e) {
+      log.warn('[queue-restore] persist failed:', e)
+    }
+  }
+
+  /**
+   * 读取已存清单（**不删除**：恢复完成后再由 _persistQueuedTransfers 统一覆盖）。
+   * 不先删除是为了「恢复中途崩溃不丢清单」—— 最坏情况是下次启动重跑一遍，
+   * 而 _maybeRestoreQueuedTransfers 的 (方向, 本地, 远程) 去重会拦住已完成的部分。
+   * 外部数据不可信 ⇒ 逐项严格判型 + 夹长度。
+   */
+  private _takePersistedQueuedTransfers(): Array<{ d: 'upload' | 'download'; lp: string; rp: string; rd: string; f: boolean; s?: number }> {
+    type Item = { d: 'upload' | 'download'; lp: string; rp: string; rd: string; f: boolean; s?: number }
+    const key = this._queuedTransfersStorageKey()
+    if (!key) return []
+    let raw: string | null = null
+    try { raw = localStorage.getItem(key) } catch { return [] }
+    if (!raw) return []
+    let parsed: any
+    try { parsed = JSON.parse(raw) } catch { return [] }
+    const arr = Array.isArray(parsed?.items) ? parsed.items : []
+    const out: Item[] = []
+    const MAX_ITEMS = 200
+    const MAX_PATH = 4096
+    for (const it of arr) {
+      if (out.length >= MAX_ITEMS) break
+      const d = it?.d === 'upload' ? 'upload' : it?.d === 'download' ? 'download' : null
+      if (!d) continue
+      const lp = typeof it?.lp === 'string' ? it.lp : ''
+      const rp = typeof it?.rp === 'string' ? it.rp : ''
+      const rd = typeof it?.rd === 'string' ? it.rd : ''
+      if (!lp || !rp || lp.length > MAX_PATH || rp.length > MAX_PATH) continue
+      const s = Number(it?.s)
+      out.push({ d, lp, rp, rd, f: it?.f === true, ...(Number.isFinite(s) && s > 0 ? { s } : {}) })
+    }
+    return out
+  }
+
+  /**
+   * 连接成功后调用（面板 connect / reconnect 末尾）：把上次未开始的排队任务重新入队。
+   *   - 只恢复「排队中」；同 (方向, 本地, 远程) 已在列表/队列里的跳过（心跳恢复后重入不会双份）；
+   *   - 上传项先校验本地源还在（被用户删掉的不再制造一条必失败任务）；
+   *   - 单文件走 exact 路径（恢复原落点，不被 dedupe/自动加序号改名），目录走目录分支；
+   *   - 上传/下载都传 forceLocal=true：排队项本身就是「本机 ↔ 远程」，不能因为左栏当前是远程端点
+   *     就误走 r2r 通道（r2r 依赖两端会话，跨重启无法恢复）。
+   */
+  private _maybeRestoreQueuedTransfers(): void {
+    if (!this._resumeQueueOnRestart) return
+    if (!this.connected || !this.sftpSession) return
+    const items = this._takePersistedQueuedTransfers()
+    if (!items.length) return
+    let restored = 0
+    let skipped = 0
+    // ★ 恢复循环期间禁写清单（见 _restoringQueue 注释）；结束（含异常）后统一落一次
+    this._restoringQueue = true
+    try {
+      for (const it of items) {
+        try {
+        if (this.transfers.some(t =>
+          t.direction === it.d && t.localPath === it.lp && t.remotePath === it.rp)) {
+          skipped++
+          continue
+        }
+        if (it.d === 'upload') {
+          if (!fsSync.existsSync(it.lp)) {
+            log.warn('[queue-restore] local source missing, skip:', it.lp)
+            skipped++
+            continue
+          }
+          void this._streamUploadOne(it.lp, it.rd || this.remotePath, it.f ? undefined : it.rp, true)
+            .catch((e) => log.warn('[queue-restore] enqueue upload failed:', e))
+          restored++
+        } else {
+          const name = path.posix.basename(it.rp)
+          if (!name) { skipped++; continue }
+          // 最小 SFTPFile：DownloadOneUseCase 只读 name / fullPath / size / isDirectory / modified(: 可选) / mode(: 可选)
+          const file = { name, fullPath: it.rp, size: it.s || 0, isDirectory: !!it.f } as unknown as SFTPFile
+          void this._streamDownloadOne(file, it.rd, true, it.f ? undefined : it.lp)
+            .catch((e) => log.warn('[queue-restore] enqueue download failed:', e))
+          restored++
+        }
+        } catch (e) {
+          skipped++
+          log.warn('[queue-restore] restore item failed:', it, e)
+        }
+      }
+    } finally {
+      this._restoringQueue = false
+      // 用「当前实际队列」覆盖清单（已恢复的 + 其它原因仍在排队的）；读取时未删除，这里才是真正的一次性消费点
+      this._persistQueuedTransfers()
+    }
+    if (restored > 0) {
+      try { this.showToast(this.i18n.t('notify.queueRestored', { n: restored }), 4000) } catch { /* ignore */ }
+    }
+    log.info(`[queue-restore] restored=${restored} skipped=${skipped} total=${items.length}`)
+  }
+
   // ========== 下载队列调度（多选拖拽/菜单下载） ==========
 
   /** 同时进行中的下载数上限（设置页可改，1-10），避免一次拖入大量文件时打开过多 SFTP 读流 */
@@ -14572,6 +15586,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     file: SFTPFile; entry: PanelTransferItem; finish: () => void
     /** ★ issue #27 P2：远程↔远程（左栏远程端点时，下载目标为左栏远程会话） */
     r2r?: boolean; srcPath?: string; dstPath?: string; srcSession?: any; dstSession?: any; isDir?: boolean; mode?: number
+    /** ★ 2026-11-24：重试专用——本地落地路径原样复用 */
+    exactLocalPath?: string
   }> = []
 
   /**
@@ -14604,15 +15620,19 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
    * ★ 2026-08-10：调用时先预注册 queued 占位条目，多选/拖拽的全部文件立即出现在
    *   传输列表中；真正开始传输时由 trackTransfer/_startFolderTransfer 认领占位条目，
    *   并发由 _downloadConcurrency 限制。
+   * ★ 2026-11-24：新增 exactLocalPath（精确落地路径）与 boolean 回传，供「失败重试」
+   *   走队列（与 _streamUploadOne 对称）：不精确到原路径的话，重试会按源文件名重新
+   *   拼目标（旧记录可能已被 localEntryName 转写/自动加序号），落到另一个文件上。
    */
-  private _streamDownloadOne(p: SFTPFile, targetLocalDir?: string, forceLocal = false): Promise<void> {
+  private _streamDownloadOne(
+    p: SFTPFile, targetLocalDir?: string, forceLocal = false, exactLocalPath?: string,
+  ): Promise<boolean> {
     // ★ issue #27 P2：左栏远程端点 → 下载目标是左栏远程会话（右栏远程 → 左栏远程）
     // ★ 2026-11-09（Hy4）：forceLocal 只由「下载到指定目录…」传入 —— 目录是用户在本机对话框
     //   里选的，与左栏**槽位**是否为远程端点无关；不跳过会把本机路径当 POSIX 路径送进 r2r 通道。
     //   ⚠ 可选尾参：其余调用点（右键下载 / controller 的 streamDownloadOne 包装）保持默认 false。
     if (!forceLocal && this._leftKind === 'remote') {
-      // r2r 通道回传的是「是否真的传成功」，本包装按旧签名吞掉（调用方不需要）
-      return this._streamDownloadOneRemote(p, targetLocalDir).then(() => undefined)
+      return this._streamDownloadOneRemote(p, targetLocalDir)
     }
     // ★ 2026-10-19 P1 修复：远端合法文件名不再被静默丢弃。原先只用 safeEntryName
     //   （Windows 落地规则）——CON.txt、'a\b'、尾随空格等 Linux 合法名直接 log.warn +
@@ -14625,18 +15645,20 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     }
     if (!safeName) {
       log.warn('skip download with unsafe name:', p.name)
-      return Promise.resolve()
+      return Promise.resolve(false)
     }
     // 默认下载路径优先；未设置则回退当前本地目录（保证右键/拖拽/旧API 统一走默认路径）
     const localDir = (targetLocalDir?.trim()) || this._defaultDownloadPath || this.localPath
+    // ★ 2026-11-24：重试传入的精确落地路径优先（否则会重新拼名）
+    const exactLocal = exactLocalPath?.trim()
     // ★ 2026-11-15（B4）：同一条目重下保持同目标；不同远端源撞同一落地名时自动加序号
-    const localTarget = this._dedupeDownloadLocalTarget(localDir, safeName, p.fullPath)
+    const localTarget = exactLocal || this._dedupeDownloadLocalTarget(localDir, safeName, p.fullPath)
     // ★ 2026-10-19 P1 修复：单文件下载补重复入队预检（目录下载 downloadRemoteDir 与上传侧
     //   早有，唯独单文件下载漏修）。同一文件短时间内两次下载会都通过冲突预检、并发双流
     //   写同一 .tmp ⇒ 交叉写坏或双失败。协调器侧同步补了槽位认领（streamDownloadOne），
     //   这里提前查一次，避免生成第二条幽灵队列条目。
     if (this._blockDuplicateTransfer('download', p.fullPath, localTarget, safeName)) {
-      return Promise.resolve()
+      return Promise.resolve(false)
     }
     const logEntry = this.transferLog.add({
       operation: 'download',
@@ -14650,7 +15672,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       pending: true,
     })
     const entry: PanelTransferItem = {
-      transfer: null, direction: 'download', name: safeName,
+      // ★ 2026-11-24：精确落地时以真实落盘名展示（可能已被转写/自动加序号）
+      transfer: null, direction: 'download', name: exactLocal ? path.basename(exactLocal) : safeName,
       remotePath: p.fullPath, localPath: localTarget,
       percent: 0, speed: '', bytesDone: 0, bytesTotal: p.size ?? 0,
       paused: false, queued: true, logEntryId: logEntry.id,
@@ -14665,7 +15688,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     this.transfersMinimized = false
     this.transfersHidden = false
     this._safeDetect()
-    return new Promise<void>((resolve) => {
+    return new Promise<boolean>((resolve) => {
       const finish = () => {
         // 传输结束仍处排队态 ⇒ 未真正开始；自动跳过（skippedAsDuplicate）保留为「已跳过 · 内容相同」展示一段后再移除
         if (entry.queued && this.transfers.includes(entry)) {
@@ -14680,9 +15703,12 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
             this._removeQueuedEntry(entry)
           }
         }
-        resolve()
+        // ★ 2026-11-24：回传真实成败（重试据此写回 retryResult）
+        resolve(!entry.failed)
       }
-      this._dlQueue.push({ file: p, entry, finish })
+      this._dlQueue.push({ file: p, entry, finish, exactLocalPath: exactLocal })
+      // ★ 2026-11-24（用户要求）：入队后立即落清单（并发已满时条目会一直在队列里，不写会丢）
+      this._persistQueuedTransfers()
       this._pumpDownloadQueue()
     })
   }
@@ -15002,11 +16028,14 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
 
   /** 调度泵：活跃下载数未达上限时出队启动下一个 */
   private _pumpDownloadQueue(): void {
+    if (!this._dlQueue.length) return
     while (this._dlActiveCount < this._downloadConcurrency && this._dlQueue.length) {
       const item = this._dlQueue.shift()!
       this._dlActiveCount++
       void this._runQueuedDownload(item)
     }
+    // ★ 2026-11-24：出队即从「重启后继续」清单里移除（已经开传的条目不属于「排队中」）
+    this._persistQueuedTransfers()
   }
 
   private async _runQueuedDownload(
@@ -15014,6 +16043,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       file: SFTPFile; entry: PanelTransferItem; finish: () => void
       /** ★ issue #27 P2：远程↔远程标记与源/目标会话 */
       r2r?: boolean; srcPath?: string; dstPath?: string; srcSession?: any; dstSession?: any; isDir?: boolean; mode?: number
+      /** ★ 2026-11-24：重试专用——本地落地路径原样复用 */
+      exactLocalPath?: string
     },
   ): Promise<void> {
     try {
@@ -15026,6 +16057,12 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
             srcSession: item.srcSession!, dstSession: item.dstSession!,
             isDir: item.isDir, mode: item.mode, entry: item.entry,
           })
+        } else if (item.exactLocalPath) {
+          // ★ 2026-11-24：失败重试——落地路径原样复用（否则会被 dedupe/转写改到别的文件名）。
+          //   叶子直传仍受 _dlGate 约束；trackTransfer 按 (localPath, remotePath) 认领占位条目。
+          const ok = await this._doDownload(
+            item.file.fullPath, item.exactLocalPath, (item.file as any).mode, item.file.size)
+          if (!ok) item.entry.failed = true
         } else {
           // ★ 2026-08-24：从 entry.localPath 提取目标目录传给执行层（修复右键下载默认路径不生效：
           //   ctxDownload 正确计算了 downloadDir 但此前 streamDownloadOne 只传 file 未传目标 dir，
@@ -15054,6 +16091,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     if (entry.logEntryId != null && !entry.skippedAsDuplicate) {
       try { this.transferLog.remove(entry.logEntryId) } catch { /* ignore */ }
     }
+    // ★ 2026-11-24（用户要求）：用户取消排队条目 → 同步从「重启后继续」清单里移除
+    this._persistQueuedTransfers()
     this._safeDetect()
   }
 
@@ -15124,6 +16163,19 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
 
   /** 同时进行中的上传数上限（设置页可改，1-10） */
   private _uploadConcurrency = 3
+  /**
+   * ★ 2026-11-24：上传/下载**全局闸门**（用户反馈「并发设 3 却能同时传 4 个」）。
+   *   为什么需要：队列泵 `_upQueue/_upActiveCount` 只约束**经过队列**的多选/拖拽任务；
+   *   而重试、粘贴上传、编辑器保存回传、拖出到系统等**直传入口**直接调
+   *   `_doUpload/_doDownload`，完全不认队列 ⇒ 3 个队列任务 + 1 个直传 = 4 条流并发。
+   *   闸门下沉到字节传输的叶子（_doUpload/_doUploadRaw/_doDownload/_doDownloadRaw），
+   *   任何入口都得先拿槽 ⇒ 真实同时在传的文件数恒等于设置值。
+   *   ⚠ 只包**叶子**、不包 `uploadPathToRemote` 这类递归入口：父任务不占槽，
+   *     目录递归（父等子）才不会 hold-and-wait 死锁（见 concurrency.ts 注释）。
+   *   ⚠ 上限随设置动态调整（setLimit），调大时排队中的任务立刻放行。
+   */
+  private readonly _upGate = new ConcurrencyLimiter(3)
+  private readonly _dlGate = new ConcurrencyLimiter(3)
   /** ★ 2026-09-28：传输通道模式（smart/sftpOnly/tarOnly/preferSftp/preferTar） */
   private _transferChannelMode = 'smart'
   /** ★ 2026-09-07 issue #15：冲突内容摘要设置（识别「mtime 变了但内容没变」，避免误报冲突） */
@@ -15185,14 +16237,67 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
   private _autoRefreshQuiet = false
   /** 列表刷新闪烁开关（配置 listRefreshFlash，缺键按「开」）：用户可在「功能性」分区关闭 */
   private _flashEnabled = true
+  /* ------------------------------------------------------------------ *
+   * ★ 2026-11-24：断线自动重连 / 传输自动重试 / 带宽优先级
+   *   三者都是行为类配置，由 _readBehaviorConfig() 从 configService 回读。
+   * ------------------------------------------------------------------ */
+  /** 断线自动重连开关（配置 autoReconnect，缺键按「关」） */
+  private _autoReconnectEnabled = false
+  /** 自动重连间隔（毫秒），来自配置 reconnectIntervalSec（秒，1–120，默认 5） */
+  private _reconnectIntervalMs = 5000
+  /** 传输失败自动重试次数（配置 transferAutoRetryCount，0–5，缺键按 0=不重试） */
+  private _transferAutoRetryCount = 0
+  /** 传输/浏览带宽优先级（配置 transferTrafficMode：transfer / browse / smart，缺键按传输优先） */
+  private _transferTrafficMode: 'transfer' | 'browse' | 'smart' = 'transfer'
+  /** ★ 2026-11-24（用户要求）：重启后继续排队任务（配置 transferResumeQueueOnRestart，缺键按「关」） */
+  private _resumeQueueOnRestart = false
+  /**
+   * ★ 2026-11-24：恢复进行中标志。
+   *   恢复循环里的每次入队都会触发 _persistQueuedTransfers；如果不禁写，会用「已入队的部分」
+   *   覆盖掉清单里「还没轮到入队的剩余条目」。循环结束统一落一次即可。
+   */
+  private _restoringQueue = false
+  /**
+   * ★ 2026-11-24：最近一次远程浏览请求时刻。智能模式据此判定是否让路。
+   *   打点位置（必须覆盖用户主动翻目录的所有入口，否则「自动」形同虚设）：
+   *   ① refreshRemote() —— 右栏/主会话：进入目录、路径跳转、刷新、书签切换；
+   *   ② _refreshLeftRemote() —— 左栏远程（第二 SFTP 会话）：左栏目录间浏览；
+   *   ③ _listSubdirs() 远程分支 —— 面包屑下拉列子目录（同样是主动浏览）。
+   *   ⛔ 通道探针（_verifyLeftChannel 探 /）与书签存在性探测（_otherPanePathExists）**不打点**：
+   *   它们是后台自检，不是浏览，打点会让传输在用户没翻目录时也无谓节流。
+   *   ⚠ 传输记录面板开关**不参与**判定：它只刷本地数据、不占 SFTP 通道，
+   *   开着不代表用户在浏览（已确认口径：只有「浏览时让路，停下全速」）。
+   */
+  private _lastBrowseRequestAt = 0
+  /**
+   * ★ 2026-11-24：带宽优先级的两个行为参数。
+   *   BROWSE_PACE_MS：每块让路毫秒数——256KB~几 MB 的块写入后休息 12ms，约损失 5~10% 吞吐，
+   *     但足以让 readdir/stat 插进 SFTP 请求队列（浏览不卡）。
+   *   BROWSE_ACTIVE_WINDOW_MS：智能模式下「浏览还在进行」的判定窗口——用户翻完目录 3s 后
+   *     传输自动回到全速，不需要手动改设置。
+   */
+  private static readonly BROWSE_PACE_MS = 12
+  private static readonly BROWSE_ACTIVE_WINDOW_MS = 3000
   /** 面板侧摘要服务（粘贴冲突框补算）；配置变更时重建 */
   private _panelDigestSvc: ContentDigestService | null = null
   private _panelDigestSvcKey = ''
+
+  /**
+   * ★ 2026-11-24（用户诉求）：双栏比对文件。
+   *   `compareData` 在算摘要期间就已经有值（verdict='pending'）——先弹框再回填，
+   *   避免大文件比对时用户点了菜单却看不到任何反应。
+   */
+  compareVisible = false
+  compareData: CompareFilesInfo | null = null
+  /** 异步回填序号：关闭对话框 / 发起新一次比对都会自增，旧结果直接丢弃 */
+  private _compareSeq = 0
   private _upActiveCount = 0
   private _upQueue: Array<{
     localPath: string; entry: PanelTransferItem; finish: () => void; remoteDir: string
     /** ★ issue #27 P2：远程↔远程（左栏远程端点时，上传源为左栏远程会话） */
     r2r?: boolean; srcPath?: string; dstPath?: string; srcSession?: any; dstSession?: any; isDir?: boolean; mode?: number
+    /** ★ 2026-11-24：重试专用——远端目标原样复用（不按 basename 重拼） */
+    exactRemotePath?: string
   }> = []
 
   /**
@@ -15233,15 +16338,9 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     remoteSideRemote?: boolean
   }): Promise<{ localDigest: string | null; remoteDigest: string | null }> {
     if (!this._conflictDigestEnabled) return { localDigest: null, remoteDigest: null }
-    const key = `${this._conflictDigestAlgo}|${this._conflictDigestMaxSizeMB}`
-    if (!this._panelDigestSvc || this._panelDigestSvcKey !== key) {
-      this._panelDigestSvc = new ContentDigestService(() => this.sshSession ?? null, {
-        algo: this._conflictDigestAlgo,
-        maxBytes: this._conflictDigestMaxSizeMB * 1024 * 1024,
-      })
-      this._panelDigestSvcKey = key
-    }
-    const svc = this._panelDigestSvc
+    // ★ 2026-11-24：构建逻辑收口到 _ensureDigestSvc（与「比对文件」共用同一实例与缓存，
+    //   同一文件不会在冲突框与比对框里各算一遍）
+    const svc = this._ensureDigestSvc()
     // 同栏：两端同侧 —— 源侧字段(remotePath)与目标侧字段(localPath)都按 samePaneSource 选通道；
     // 跨栏（samePaneSource 缺省）：源侧走远端、目标侧走本地（原逻辑）。
     const samePaneSource = args.samePaneSource
@@ -15303,18 +16402,24 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
    * ★ 2026-08-10：与 _streamDownloadOne 对称——调用时先预注册 queued 占位条目，
    *   多选/拖拽的全部条目立即出现在传输列表中；真正开始传输时由
    *   trackTransfer/_startFolderTransfer 认领占位条目，并发由 _uploadConcurrency 限制。
+   * ★ 2026-11-24：新增 exactRemotePath（精确目标）与 boolean 回传：
+   *   传输记录「失败重试」改走队列（而非直传 _doUpload）——好处是重试同样受上传
+   *   并发数约束，且超过上限时在传输列表里显示为「排队中」而不是默默躲进闸门
+   *   等待（用户会误以为点击没生效）。回传值供重试把结果写回源记录。
+   *   精确目标不可缺——冲突改名后的记录（xxx (2).tar）按 basename 现拼会传回原名。
    */
-  private _streamUploadOne(localPath: string, targetRemoteDir?: string): Promise<void> {
+  private _streamUploadOne(localPath: string, targetRemoteDir?: string, exactRemotePath?: string, forceLocal = false): Promise<boolean> {
     // ★ issue #27 P2：左栏远程端点 → 上传源是左栏远程会话，目标是右栏远程会话（远程↔远程）
-    if (this._leftKind === 'remote') {
-      // r2r 通道回传的是「是否真的传成功」，本包装按旧签名吞掉（调用方不需要）
-      return this._streamUploadOneRemote(localPath, targetRemoteDir).then(() => undefined)
+    // ★ 2026-11-24（用户要求）：forceLocal 只由「重启后继续排队任务」传入 —— 排队项是「本机 → 远程」，
+    //   不能因为左栏当前是远程端点就误走 r2r（会把本机 Windows 路径当远端 POSIX 路径 stat）。
+    if (!forceLocal && this._leftKind === 'remote') {
+      return this._streamUploadOneRemote(localPath, targetRemoteDir)
     }
     const base = path.basename(localPath)
     const safeName = safeEntryName(base)
     if (!safeName) {
       log.warn('skip upload with unsafe name:', base)
-      return Promise.resolve()
+      return Promise.resolve(false)
     }
     let isFolder = false
     let size = 0
@@ -15325,7 +16430,10 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     } catch { /* stat 失败按文件处理，上传时由用例内 lstat 再次校验 */ }
     // 默认上传路径（远程目标目录）优先；未设置则回退当前远程目录
     const remoteDir = targetRemoteDir?.trim() || this.remotePath
-    const remoteTarget = path.posix.join(remoteDir, safeName)
+    // ★ 2026-11-24：重试传入的精确目标优先（见方法头注释）
+    const exact = exactRemotePath?.trim()
+    const remoteTarget = exact || path.posix.join(remoteDir, safeName)
+    const displayName = exact ? path.posix.basename(exact) : safeName
     const logEntry = this.transferLog.add({
       operation: 'upload',
       localPath,
@@ -15338,7 +16446,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       pending: true,
     })
     const entry: PanelTransferItem = {
-      transfer: null, direction: 'upload', name: safeName,
+      transfer: null, direction: 'upload', name: displayName,
       remotePath: remoteTarget, localPath,
       percent: 0, speed: '', bytesDone: 0, bytesTotal: size,
       paused: false, queued: true, logEntryId: logEntry.id,
@@ -15351,7 +16459,7 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     this.transfersMinimized = false
     this.transfersHidden = false
     this._safeDetect()
-    return new Promise<void>((resolve) => {
+    return new Promise<boolean>((resolve) => {
       const finish = () => {
         // 传输结束仍处排队态 ⇒ 未真正开始；自动跳过（skippedAsDuplicate）保留为「已跳过 · 内容相同」展示一段后再移除
         if (entry.queued && this.transfers.includes(entry)) {
@@ -15366,9 +16474,13 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
             this._removeQueuedEntry(entry)
           }
         }
-        resolve()
+        // ★ 2026-11-24：回传真实成败（重试据此把 retryResult 写回源记录）；
+        //   「内容相同自动跳过」= 目标已是期望内容 ⇒ 算成功。
+        resolve(!entry.failed)
       }
-      this._upQueue.push({ localPath, entry, finish, remoteDir })
+      this._upQueue.push({ localPath, entry, finish, remoteDir, exactRemotePath: exact })
+      // ★ 2026-11-24（用户要求）：入队后立即落清单
+      this._persistQueuedTransfers()
       this._pumpUploadQueue()
     })
   }
@@ -15517,11 +16629,14 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
 
   /** 调度泵：活跃上传数未达上限时出队启动下一个 */
   private _pumpUploadQueue(): void {
+    if (!this._upQueue.length) return
     while (this._upActiveCount < this._uploadConcurrency && this._upQueue.length) {
       const item = this._upQueue.shift()!
       this._upActiveCount++
       void this._runQueuedUpload(item)
     }
+    // ★ 2026-11-24：出队即从「重启后继续」清单里移除（已经开传的条目不属于「排队中」）
+    this._persistQueuedTransfers()
   }
 
   private async _runQueuedUpload(
@@ -15529,6 +16644,8 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       localPath: string; entry: PanelTransferItem; finish: () => void; remoteDir: string
       /** ★ issue #27 P2：远程↔远程标记与源/目标会话 */
       r2r?: boolean; srcPath?: string; dstPath?: string; srcSession?: any; dstSession?: any; isDir?: boolean; mode?: number
+      /** ★ 2026-11-24：重试专用——远端目标原样复用（不按 basename 重拼） */
+      exactRemotePath?: string
     },
   ): Promise<void> {
     try {
@@ -15541,6 +16658,12 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
             srcSession: item.srcSession!, dstSession: item.dstSession!,
             isDir: item.isDir, mode: item.mode, entry: item.entry,
           })
+        } else if (item.exactRemotePath) {
+          // ★ 2026-11-24：失败重试——目标路径原样复用（不能按 basename 重拼：冲突改名后的
+          //   记录如 xxx (2).tar 会传回原名）。叶子直传仍受 _upGate 约束；trackTransfer 按
+          //   (localPath, remotePath) 认领本队列预先建好的占位条目与日志，不会多出一条记录。
+          const ok = await this._doUpload(item.exactRemotePath, item.localPath)
+          if (!ok) item.entry.failed = true
         } else {
           // 使用入队时记录的目标远程目录（默认上传路径优先，否则当前远程目录）
           await this.uploadPathToRemote(item.remoteDir, item.localPath)
@@ -16705,6 +17828,9 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       //   是否固定」影响（它没有这两态），只看折叠总开关与「菜单里确实列得出东西」。
       //   渲染位置完全由它在 topBarOrder 里的下标决定（用户可在设置页拖到任意位置）。
       if (id === 'overflow') return this.topBarOverflowButtonVisible
+      // ★ 2026-11-26（Hy4 flash）：面板过窄时强制只留 ✕ 与 ⋯，其余全部收进菜单 ——
+      //   这是临时视图态，不改 _topBarPinned / _topBarOverflowEnabled（用户配置原样保留）。
+      if (this._topBarAutoCompact) return id === 'close'
       return this.topBarItemAvailable(id)
         && !this._topBarDisabled.includes(id)
         && (!this._topBarOverflowEnabled || this._topBarPinned.includes(id))
@@ -16746,6 +17872,14 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
       && (id !== 'close' || this.panelToggleHotkeyBound))
   }
 
+  /** ★ 2026-11-26（Hy4 flash）：面板过窄时临时隐藏 pane 工具栏的**连接标识**（🌐 远程 ▾ = label）。
+   *  ⛔ 用户明确纠正：要隐藏的是「连接标识」，不是「显示隐藏文件 / 文件过滤 / 书签」——
+   *     那三个上一版误隐藏了，本版恢复。前进/后退/上级/刷新/路径是导航必需，也保留。
+   *  用户的 paneHiddenItems 配置不动，窗口拉宽后自动恢复。 */
+  get compactToolbarHidden(): string[] {
+    return this._topBarAutoCompact ? ['label'] : []
+  }
+
   /**
    * ⋯ 按钮是否显示：**启用折叠菜单就常驻**。
    * ★ 2026-10-23：原判断是 `topBarOverflowItems.length`（确有按钮被收起才出现）⇒
@@ -16755,7 +17889,10 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
    *   「要不要渲染」，位置由 topBarInlineItems 的过滤顺序决定。
    */
   get topBarOverflowButtonVisible(): boolean {
-    return this._topBarOverflowEnabled && this.topBarMenuItems.length > 0
+    // ★ 2026-11-26（Hy4 flash）：自动紧凑态下即使折叠总开关关闭，也要显示 ⋯ ——
+    //   否则按钮全被收起却没有入口恢复（顶栏只剩一个 ✕）。
+    return (this._topBarOverflowEnabled || this._topBarAutoCompact)
+      && this.topBarMenuItems.length > 0
   }
 
   /** 该项当前是否固定在顶栏（⋯ 菜单行内图钉读它） */
@@ -16793,7 +17930,11 @@ export class SftpFloatingPanel extends SftpPanelBookmarkController implements On
     } catch (err) {
       log.warn('[SFTP+] save topBarPinned failed:', err)
     }
-    try { window.dispatchEvent(new CustomEvent('sftp-plus-settings-changed')) } catch { /* ignore */ }
+    // ★ 2026-11-26（Hy4 flash）：带 topBarOnly 标记 —— 面板 handler 据此跳过布局重算与
+    //   force 提示，避免点图钉误弹「面板过窄且过矮，已临时改为单栏」。设置页仍照常回读偏好。
+    try {
+      window.dispatchEvent(new CustomEvent('sftp-plus-settings-changed', { detail: { topBarOnly: true } }))
+    } catch { /* ignore */ }
     this._safeDetect()
   }
 

@@ -63,6 +63,13 @@ module.exports = {
         test: /\.po$/,
         type: 'asset/source',
       },
+      {
+        // ★ 2026-11-23：将 CHANGELOG.md 内联为字符串，供设置页「关于」更新日志弹窗显示。
+        //   运行时按 __dirname 读文件不可靠：webpack 单文件打包后 __dirname 恒指向 dist/，
+        //   而 Link/Copy/npm 三种安装形态下 dist 与插件根的层级各不相同，路径推算必然失配。
+        test: /CHANGELOG\.md$/,
+        type: 'asset/source',
+      },
     ],
   },
   externals: [

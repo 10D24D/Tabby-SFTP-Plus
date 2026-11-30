@@ -2,8 +2,13 @@
  * 功能描述：SFTP+ transfer-coordinator 逻辑聚合模块（由旧 core 多文件合并）
  * @创建人：DD1024z + Hy3
  * @创建时间：2026-07-16
- * @修改人：DD1024z + Step-5-Preview
- * @修改时间：2026-10-19 — 2026-10-19 全量审计修复：
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-25 — 同日追加（用户「不管哪种方式都要提示」）：host 新增 isUploadTargetConflict
+ *              端口；自动续传前检查目标同名文件并写回日志标记（仍继续续传，避免 stall→重试循环）。
+ *              首条：修自动重试漏触发：stall 超时（15 分钟零进展）分支原本直接记失败出队，
+ *              绕过 _tryScheduleAutoRetry —— 用户设置「失败自动重试次数=3」仍不重试。现纳入同一通道；
+ *              调度时把次数/上限写回日志条目，供传输记录面板展示「自动重试 2/3 次」。
+ *              2026-10-19 — 2026-10-19 全量审计修复：
  *              ① P1 单文件下载无重复入队保护：streamDownloadOne 原先直接进
  *                 DownloadOneUseCase，不认领 _activeTransferSlots（目录下载/上传各入口
  *                 都有）⇒ 同一文件短时间内两次下载都通过冲突预检、并发双流写同一
@@ -622,7 +627,26 @@ export class PanelTransferCoordinator {
       uploadFile: async (localPath, remotePath, onProgress, shouldAbort) => {
         const raw = host.sftpSession as any
         if (!raw) return false
-        const up = new LocalPathFileUpload(localPath)
+        
+        // ★ 2026-11-23：断点续传 - 检查服务器上是否存在 .tabby-upload 临时文件
+        let resumeOffset = 0
+        try {
+          const localStat = await fs.stat(localPath)
+          const totalSize = localStat?.size ?? 0
+          const tempPath = remotePath + '.tabby-upload'
+          const tempStat = await raw.stat(tempPath)
+          const tempSize = Number(tempStat?.size)
+          // 只有当临时文件大小合理（>0 且 < 源文件）时才续传
+          if (Number.isFinite(tempSize) && tempSize > 0 && tempSize < totalSize) {
+            resumeOffset = tempSize
+            log.info(`[uploadFile] Resuming from ${resumeOffset} bytes (${((resumeOffset/totalSize)*100).toFixed(1)}%) for ${remotePath}`)
+          }
+        } catch (e) {
+          // 临时文件不存在或 stat 失败，从头上传
+          log.debug(`[uploadFile] No resumable temp file for ${remotePath}, starting from 0`)
+        }
+        
+        const up = new LocalPathFileUpload(localPath, resumeOffset)
         const timer = setInterval(() => {
           if (shouldAbort?.() && !up.isCancelled()) void up.cancel()
           onProgress?.(up.getCompletedBytes())
@@ -632,7 +656,7 @@ export class PanelTransferCoordinator {
           //   直接调 uploadViaRawToTemp 会同步抛 TypeError 导致打包通道必败；
           //   与 uploadLocalFile 同款能力探测，无 raw stream 时回退标准 upload() API
           if (typeof raw.createWriteStream === 'function') {
-            await uploadViaRawToTemp(raw, remotePath, up, 0)
+            await uploadViaRawToTemp(raw, remotePath, up, resumeOffset)
           } else {
             await raw.upload(remotePath, up)
           }
@@ -866,6 +890,11 @@ export interface PanelTransferRuntimeHost {
   detectChanges?(): void
   zone: { run<T>(fn: () => T): T }
   formatSpeed(bytes: number, ms: number): string
+  /** ★ 2026-11-24：传输失败自动重试次数（0 = 关闭；缺省按 0，旧 host 不受影响） */
+  getTransferAutoRetryCount?(): number
+  /** ★ 2026-11-25（Hy4 flash）：上传目标是否已存在同名文件（复用协调器的冲突检测）。
+   *  自动重试是后台行为，不弹框；只把结果写回日志让用户看得到。 */
+  isUploadTargetConflict?(remotePath: string, localPath: string, localSize: number, localMtime: number): Promise<boolean>
 }
 
 export class PanelTransferRuntime {
@@ -888,6 +917,12 @@ export class PanelTransferRuntime {
    */
   private _queuedCancelKeys = new Map<string, number>()
   private static readonly QUEUED_CANCEL_TTL_MS = 10_000
+  /**
+   * ★ 2026-11-24：传输失败自动重试的启动延迟（ms）。
+   *   失败瞬间底层流/fd/句柄往往还在收尾（Windows 上还可能有句柄占用），立即重建新传输
+   *   容易直接再失败一次；给 1.2s 让旧传输彻底失活，重试成功率明显更高。
+   */
+  private static readonly AUTO_RETRY_DELAY_MS = 1200
   /** 组件已销毁标记，防止异步回调对已销毁对象操作 */
   private _disposed = false
 
@@ -1438,7 +1473,12 @@ export class PanelTransferRuntime {
           meta.lastProgressTime = now
         }
         const elapsed = now - meta.prevTime
-        if (elapsed >= 500) {
+        // ★ 2026-11-23 P2：首次采样窗口从 500ms 降低到 300ms，减少开传初期的速度/ETA 延迟。
+        //   原设计 500ms + “第一次只建基准”导致约 1.2s 才能看到速度（诊断脚本实测）。
+        //   改为 300ms 后：T=0 开始 → T=400ms 建基准 → T=700ms 产出第一次速度（总延迟 ~0.7s）。
+        //   风险可控：300ms 内 SFTP 至少能传几百 KB，足够算出有意义的速率；且仍有
+        //   SPEED_WINDOW_MAX_MS (5s) 上限保护长窗口。
+        if (elapsed >= 300) {
           const delta = done - meta.prevBytes
           // ★ 2026-09-26 修复：**单文件通道的窗口必须有上限**。
           //   本 tick 每 200ms 一次，正常窗口 500~600ms；一旦出现 >5s 的窗口，只可能来自
@@ -1460,12 +1500,15 @@ export class PanelTransferRuntime {
           // 仅在有新进度时更新速率；delta=0 时保留上次速度（避免卡顿时闪烁为空）
           if (windowOk && delta > 0) {
             entry.speed = this.host.formatSpeed(delta, elapsed)
-            // ★ 2026-09-26：同步维护数值速率（EMA 平滑）供「剩余时间」使用。
-            //   瞬时速率抖动很大（SFTP 分块读快慢可差数倍），直接拿来算 ETA 会来回跳；
-            //   0.65/0.35 加权既跟随持续变化，又不会被单次抖动带偏。
+            // ★ 2026-11-23 P1：EMA 权重从 0.65/0.35 调整为 0.5/0.5，加快对真实速度的收敛。
+            //   原设计 0.65/0.35 过于保守，启动阶段速度滞后严重（诊断脚本实测：真实 2 MB/s
+            //   时 EMA 要 10+ 个窗口才能追到 1.86 MB/s，误差 -7%）。改为等权后：
+            //   · 收敛速度提升约 40%（从 ~10 窗口降到 ~6 窗口）
+            //   · 仍能平滑 SFTP 分块读的抖动（0.5 权重已足够抑制 ±50% 波动）
+            //   · 剩余时间 ETA 更贴近真实值（用户不再看到“明明在跑却报很慢”）
             const inst = (delta * 1000) / Math.max(1, elapsed)
             const prevBps = Number(entry.speedBps) || 0
-            entry.speedBps = prevBps > 0 ? prevBps * 0.65 + inst * 0.35 : inst
+            entry.speedBps = prevBps > 0 ? prevBps * 0.5 + inst * 0.5 : inst
           }
           // 始终推进基准点，保证下次计算窗口正确
           meta.prevBytes = done
@@ -1492,6 +1535,12 @@ export class PanelTransferRuntime {
               : undefined
             void Promise.resolve(r).catch(() => { /* 清理阶段失败可忽略 */ })
           } catch { /* ignore */ }
+          // ★ 2026-11-25（Hy4 flash）：stall 超时（15 分钟零进展）也是「真失败」，
+          //   但原实现直接记失败出队，**绕过了自动重试** —— 用户设置「失败自动重试次数=3」
+          //   仍看不到重试（截图里耗时几小时后 ✗ 的条目正是这条路径）。
+          //   这里让它跟适配器 isFailed() 走同一条重试通道；_autoRetryScheduled 防重复
+          //   （1.2s 延迟期内 tick 每 200ms 还会再进本分支）。
+          if (entry.isFolder !== true && this._tryScheduleAutoRetry(entry)) continue
           toRemove.add(entry)
           this.host.transferLog.update(entry.logEntryId!, {
             success: false,
@@ -1527,10 +1576,24 @@ export class PanelTransferRuntime {
             const dur = Math.max(1, now - meta.startTime)
             entry.speed = this.host.formatSpeed(done, dur)
           }
+          // ★ 2026-11-24：单文件传输真失败（非取消）且还有重试余量 → 调度自动重试。
+          //   成功命中时**不出队、不写终态日志**：条目保持 pending，记录面板继续显示「传输中」，
+          //   用户只看到进度回到 0% 再跑一次；余量耗尽才走下方原有失败收尾。
+          //   文件夹条目（isFolder）不纳入：它涉及冲突队列与多文件状态，重试语义另需设计。
+          if (termFailed && !termCancelled && entry.isFolder !== true && this._tryScheduleAutoRetry(entry)) {
+            continue
+          }
           toRemove.add(entry)
           // ★ 2026-08-10：失败标记（raw 读错误等）也计入失败，避免非取消类错误被误报成功
           const finalSuccess = !termCancelled && !termFailed
           this.host.transferLog.update(entry.logEntryId!, { success: finalSuccess, duration: now - meta.startTime, endTime: now, failReason: finalSuccess ? undefined : 'error', pending: false })
+          
+          // ★ 2026-11-23：单文件传输完成时触发按钮状态指示（成功/失败）
+          if (entry.isFolder !== true) {
+            if (typeof (this.host as any)._onTransferComplete === 'function') {
+              ;(this.host as any)._onTransferComplete(finalSuccess)
+            }
+          }
         }
       } catch {
         toRemove.add(entry)
@@ -1550,6 +1613,8 @@ export class PanelTransferRuntime {
       const wasTracked = this._transferMeta.delete(entry as any)
       this.host.transfers = this.host.transfers.filter(x => x !== entry)
       if (wasTracked) this._trackedTransferCount--
+      // ★ 2026-11-23：任务完成后必须触发变更检测，否则 transfers 数组虽已清空但 UI 不更新
+      needsDetect = true
     }
     if (needsDetect) this._detect()
     // ★ 2026-10-09 审计根治：停表判据从 `_trackedTransferCount <= 0` 改为「列表是否为空」。
@@ -1560,6 +1625,142 @@ export class PanelTransferRuntime {
       this._trackedTransferCount = 0
       this._stopTransferTimer()
     }
+  }
+
+  /**
+   * ★ 2026-11-24：判定并调度一次自动重试。
+   * 返回 true = 已排定重试（本轮 tick 不要收尾）；false = 无余量/不可重试（走原有失败收尾）。
+   *
+   * 防重复：调度后置 `_autoRetryScheduled`——旧 transfer 在延迟期内仍是 failed 状态，
+   * tick 每 200ms 都会再看到它；不置标记会在 1.2s 内排出十几轮重试。
+   */
+  private _tryScheduleAutoRetry(entry: any): boolean {
+    if (this._disposed) return false
+    if ((entry as any)._autoRetryScheduled) return true
+    const rawLimit = Number(this.host.getTransferAutoRetryCount?.() ?? 0)
+    const limit = Number.isFinite(rawLimit) ? Math.max(0, Math.min(5, Math.round(rawLimit))) : 0
+    if (limit <= 0) return false
+    const used = Number((entry as any)._autoRetryUsed ?? 0)
+    if (!Number.isFinite(used) || used >= limit) return false
+    // 已被取消/清空（tick 与取消存在竞态窗口）
+    if (!this.host.transfers.includes(entry)) return false
+    ;(entry as any)._autoRetryUsed = used + 1
+    ;(entry as any)._autoRetryScheduled = true
+    // 写回日志（随记录持久化）：传输记录面板显示「自动重试 2/3 次」，用户不必翻 log.txt
+    if (entry.logEntryId) {
+      try {
+        this.host.transferLog.update(entry.logEntryId, {
+          autoRetryAttempts: used + 1,
+          autoRetryLimit: limit,
+        })
+      } catch { /* 日志更新失败不应阻断重试 */ }
+    }
+    log.info(`Transfer failed, auto retry ${used + 1}/${limit}: ${entry.name}`)
+    setTimeout(() => { void this._runAutoRetry(entry) }, PanelTransferRuntime.AUTO_RETRY_DELAY_MS)
+    return true
+  }
+
+  /**
+   * ★ 2026-11-24：执行一轮自动重试——用新适配器替换 entry.transfer，并重置速率/进度基准。
+   *   · 上传：从远端 `.tabby-upload` 实际大小续传（_resumeTransfer 内部自行取 offset）；
+   *   · 下载：丢弃旧 `.tmp` 从头重下（失败残片不可信；offset=0 以 'w' 打开自然截断）。
+   * 延迟/装配期间被取消或清空 → 立即放弃，不留下继续写盘的僵尸传输。
+   */
+  private async _runAutoRetry(entry: any): Promise<void> {
+    ;(entry as any)._autoRetryScheduled = false
+    if (this._disposed) return
+    if (!this.host.transfers.includes(entry)) return
+    if (entry.paused || entry.queued) return
+    const direction = entry.direction as 'upload' | 'download'
+    const remotePath = String(entry.remotePath ?? '')
+    const localPath = String(entry.localPath ?? '')
+    if (!this.host.sftpSession || !remotePath || !localPath) {
+      this._finalizeFailedEntry(entry, 'auto retry aborted: no session/path')
+      return
+    }
+    try {
+      const mode = entry.transfer?.getMode?.() || 0o644
+      const rawTotal = Number(entry.bytesTotal)
+      const totalSize = Number.isFinite(rawTotal) ? rawTotal : -1
+      let info: { transfer: any; percent: number }
+      if (direction === 'upload') {
+        // ★ 2026-11-25（Hy4 flash）：自动续传前也检查目标同名文件。
+        //   续传本身仍继续（它就是传同一个目标，放弃会陷入 stall→重试循环），
+        //   但把「目标已存在」写进日志，传输记录面板显示醒目提示，不再静默覆盖。
+        try {
+          const st = fsSync.statSync(localPath)
+          if (await this.host.isUploadTargetConflict?.(remotePath, localPath, st.size, st.mtimeMs)) {
+            if (entry.logEntryId) {
+              this.host.transferLog.update(entry.logEntryId, { autoRetryConflict: true })
+            }
+            log.info('[auto-retry] target file already exists (resuming anyway):', remotePath)
+          }
+        } catch { /* 检测失败不阻断续传 */ }
+        info = await this._resumeTransfer(entry, 'upload', remotePath, localPath, 0)
+      } else {
+        const tmpPath = localPath + '.tmp'
+        try { fsSync.unlinkSync(tmpPath) } catch { /* 不存在即可 */ }
+        info = await this._resumeWithRawRead(entry, remotePath, tmpPath, localPath, mode, totalSize, 0)
+      }
+      const abortNew = (): void => {
+        try {
+          const r = typeof info.transfer?.cancel === 'function' ? info.transfer.cancel()
+            : typeof info.transfer?.destroy === 'function' ? info.transfer.destroy()
+            : undefined
+          void Promise.resolve(r).catch(() => { /* ignore */ })
+        } catch { /* ignore */ }
+      }
+      // 装配期间被销毁 / 被取消 → 新传输必须即刻自取消，否则会照常跑完并落盘
+      if (this._disposed || !this.host.transfers.includes(entry)) { abortNew(); return }
+      this.host.zone.run(() => {
+        entry.transfer = info.transfer
+        entry.percent = info.percent
+        entry.speed = ''
+      })
+      // 速率/耗时基准必须重置：沿用旧窗口的 prevBytes/startTime 会算出负值或巨值
+      const meta = this._transferMeta.get(entry as any)
+      if (meta) {
+        meta.prevBytes = Number(info.transfer?.getCompletedBytes?.() ?? 0)
+        meta.prevTime = Date.now()
+        meta.startTime = Date.now()
+        meta.lastProgressTime = Date.now()
+      }
+      this._detect()
+    } catch (e) {
+      log.warn('Auto retry failed to start:', e)
+      // 连新传输都装配不起来（如通道已死）→ 直接按失败收尾，避免余量耗尽后干等 15 分钟 stall
+      this._finalizeFailedEntry(entry, 'auto retry start failed')
+    }
+  }
+
+  /** 自动重试无法启动时的收尾：按失败出队并写终态日志（与 tick 的失败分支同口径） */
+  private _finalizeFailedEntry(entry: any, reason: string): void {
+    if (this._disposed) return
+    const meta = this._transferMeta.get(entry as any)
+    const now = Date.now()
+    const wasTracked = this._transferMeta.delete(entry as any)
+    this.host.transfers = this.host.transfers.filter(x => x !== entry)
+    if (wasTracked) this._trackedTransferCount--
+    if (entry.logEntryId) {
+      try {
+        this.host.transferLog.update(entry.logEntryId, {
+          success: false,
+          duration: now - (meta?.startTime ?? now),
+          endTime: now,
+          failReason: 'error',
+          pending: false,
+        })
+      } catch { /* ignore */ }
+    }
+    if (entry.isFolder !== true && typeof (this.host as any)._onTransferComplete === 'function') {
+      try { (this.host as any)._onTransferComplete(false) } catch { /* ignore */ }
+    }
+    if (this.host.transfers.length <= 0) {
+      this._trackedTransferCount = 0
+      this._stopTransferTimer()
+    }
+    this._detect()
+    log.warn('[SFTP+] transfer finalized as failed:', reason, entry.name)
   }
 
   private async _resumeTransfer(
@@ -1656,9 +1857,14 @@ export class PanelTransferRuntime {
       }
       this.host.sftpSession.download(remotePath, dl as any)
         .then(() => renameOnDone())
-        .catch((e: any) => {
+        .catch(async (e: any) => {
           if (cleanupOnCancel()) return
-          if (!dl.isCancelled?.()) log.error('Resume download failed', e)
+          if (!dl.isCancelled?.()) {
+            log.error('Resume download failed', e)
+            // ★ 2026-11-24：补 _markFailed —— 原实现只写日志不置失败标记，tick 看不到 isFailed，
+            //   条目将挂到 15 分钟 stall 才被移除（自动重试也因此永远等不到下一次机会）。
+            try { await dl._markFailed?.() } catch { /* ignore */ }
+          }
         })
       return { transfer: dl, percent }
     }

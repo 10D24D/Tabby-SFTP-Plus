@@ -5,7 +5,12 @@
  * 创建人：DD1024z + Deepseek-V4-Flash
  * 创建时间：2026-06-29
  * @修改人：DD1024z + Hy4
- * @修改时间：2026-11-13 — 新增 tableFullRowSelection（默认 true）：整行选中开关的 config 镜像键。
+ * @修改时间：2026-11-24 — contextMenuOrder 默认数组补 'compareFiles'（双栏各选一个文件时右键「比对文件」）。
+ *              该数组是白名单：漏登记 ⇒ 菜单项永远不显示（与联合类型/注册表/默认顺序四处齐）。
+ *              同日 — 新增 transferResumeQueueOnRestart（默认 false）：重启 Tabby / 重新连接后
+ *              把「尚未开始传」的排队任务重新入队（用户要求「重启后继续传输任务」）；已开始传的
+ *              仍按现状记「中断」，不自动续传。interface 与 defaults 成对登记。
+ *              2026-11-13 — 新增 tableFullRowSelection（默认 true）：整行选中开关的 config 镜像键。
  *              同日追加（用户复审）：新增 tableHeaderBorder（boolean | null，默认 null = 跟随整行选中），
  *              供「表头底边线」三态开关的设置页镜像与导出导入使用。
  *              面板真正读的是 localStorage 的 sftp-plus-table.fullRowSelection，本键供设置页与
@@ -141,6 +146,9 @@ export interface SftpPlusPluginConfig {
    *  面板真正读的是 localStorage 的 sftp-plus-table.headerBottomBorder，本键供设置页/导出导入镜像。 */
   tableHeaderBorder: boolean | null
   hideNativeSFTPButton: boolean
+  /** 隐藏本插件注入到终端工具栏的 SFTP+ 按钮（默认 false = 显示）。
+   *  关闭后仍可用快捷键打开面板；本地终端的 40px 占位带会一并隐藏，命令行回到顶行。 */
+  hideToolbarButton: boolean
   /** 默认路径模式（off/remember/sync）：对未在面板上单独切换过的连接生效 */
   defaultPathMode: 'off' | 'remember' | 'sync' | 'mirror'
   /**
@@ -266,6 +274,13 @@ export interface SftpPlusPluginConfig {
    *   （2026-10-19 加这个字段时只改了设置页、漏了本文件，用户实测「改完重启又变回 100%」）。
    */
   panelOpacity: number
+  /**
+   * ★ 2026-11-23：传输进度显示偏好。
+   * ⛔ 必须在 defaults 里登记，否则 ConfigProxy 不建 accessor ⇒ 设置值不落盘。
+   */
+  showTransferProgressBar: boolean
+  transferLogButtonIndicator: boolean
+  autoOpenLogOnComplete: boolean
   /** 分组开启时，分组块的显示顺序（仅含 connection / global） */
   bookmarkPanelGroupOrder: Array<'connection' | 'global'>
   /** 兼容选项：自定义时间格式（空串 = 默认 YYYY-MM-DD HH:mm:ss） */
@@ -276,6 +291,35 @@ export interface SftpPlusPluginConfig {
   transferDownloadConcurrency: number
   /** ★ 2026-09-28：传输通道模式（smart 智能 / sftpOnly 仅SFTP / tarOnly 仅TAR / preferSftp 优先SFTP / preferTar 优先TAR） */
   transferChannelMode: string
+  /**
+   * ★ 2026-11-24：断线自动重连（默认 **关**）。
+   *   开：检测到会话意外断开（非用户主动断开）后，每隔 reconnectIntervalSec 秒自动尝试重连一次。
+   *   ⛔ 缺键按「关」：自动重连会周期性发起真实 SSH 连接（弱网/对端限流时尤甚），新能力不能默默开启。
+   */
+  autoReconnect: boolean
+  /** 自动重连间隔（秒，1–120，默认 5）；下界 1s 防「每秒建连把对端打满」 */
+  reconnectIntervalSec: number
+  /**
+   * ★ 2026-11-24：传输失败自动重试次数（0–5，默认 **0 = 关闭**）。
+   *   仅作用于单个文件/目录条目的最终失败（用户取消、断线、冲突跳过不算），重试沿用原路径与方向。
+   */
+  transferAutoRetryCount: number
+  /**
+   * ★ 2026-11-24：传输 / 浏览带宽优先级。
+   *   - 'transfer'（默认，保持既有行为）：传输全速，不节流；
+   *   - 'browse'：浏览优先——传输分块之间主动让路（~12ms/块），保住 readdir/stat 的响应；
+   *   - 'smart'：智能——最近 3s 内有过浏览请求才让路，浏览一停立即回到全速。
+   */
+  transferTrafficMode: string
+  /**
+   * ★ 2026-11-24（用户原话：「队列中的传输任务，是否支持下次重启Tabby后继续呢？
+   *   也许要增加多一个配置？『重启后继续传输任务』？」）：重启后继续队列（默认 **关**）。
+   *   开：面板连接成功后，把「上次还没开始传（仍在排队）」的上传/下载任务重新入队；
+   *      只恢复排队中的条目 —— 已经开始传的条目不自动续传，仍按现状记为「中断」。
+   *   ⛔ 缺键按「关」：重启后自动发起真实传输是有外部影响的行为（对端会收到写入），
+   *      新增能力不能默默开启，必须用户显式打开。
+   */
+  transferResumeQueueOnRestart: boolean
   /**
    * ★ 2026-10-27（Deepseek-V4.1-Flash）：拖拽落点是否**只认当前目录**（默认开）。
    *   开：拖到某栏时一律投放到该栏**当前打开的目录**，指针压在哪一行都不改变落点 ⇒ 杜绝
@@ -388,6 +432,7 @@ export function defaultSftpPlusConfig(): SftpPlusPluginConfig {
     tableFullRowSelection: true,
     tableHeaderBorder: null,
     hideNativeSFTPButton: false,
+    hideToolbarButton: false,
     defaultPathMode: 'off',
     applySettingsInstantly: true,
     defaultShowHidden: false,
@@ -419,7 +464,7 @@ export function defaultSftpPlusConfig(): SftpPlusPluginConfig {
     // ★ 2026-10-22（Deepseek-V4.1-Flash）：外部编辑自动上传开关，默认关（走方案 B 提示）
     editorAutoUploadExternal: false,
     panelHotkeys: defaultPanelHotkeys(),
-    contextMenuOrder: ['transfer', 'upload', 'download', 'downloadTo', 'openFile', 'openLocal', 'revealInExplorer', 'copy', 'cut', 'paste', 'rename', 'delete', 'chmod', 'details', 'newFolder', 'newFile', 'refresh', 'selectAll', 'selectInvert', 'copyPath'],
+    contextMenuOrder: ['transfer', 'upload', 'download', 'downloadTo', 'openFile', 'openLocal', 'revealInExplorer', 'copy', 'cut', 'paste', 'rename', 'delete', 'chmod', 'details', 'compareFiles', 'newFolder', 'newFile', 'refresh', 'selectAll', 'selectInvert', 'copyPath'],
     contextMenuDisabled: [],
     // ★ 2026-10-19（Deepseek-V4.1-Flash）：顶栏按钮默认「全部固定 + 折叠关闭」= 与历史行为一致。
     //   文案 id 必须与 sftp/core/top-bar-items.ts 的 DEFAULT_TOP_BAR_* 一致（此处写死字面量是为了
@@ -443,11 +488,24 @@ export function defaultSftpPlusConfig(): SftpPlusPluginConfig {
     bookmarkSortByUsage: false,
     // ★ 2026-10-20：面板不透明度默认 1（不透明）；缺这一行会导致设置值不落盘
     panelOpacity: 1,
+    // ★ 2026-11-23：传输进度显示偏好（默认打开底部面板，保持传统体验）
+    showTransferProgressBar: true,
+    transferLogButtonIndicator: true,
+    autoOpenLogOnComplete: false,
     bookmarkPanelGroupOrder: ['connection', 'global'],
     dateFormat: '',
     transferUploadConcurrency: 3,
     transferDownloadConcurrency: 3,
     transferChannelMode: 'smart',
+    // ★ 2026-11-24：断线自动重连默认关（定时真实建连有代价，必须用户显式打开），间隔 5s
+    autoReconnect: false,
+    reconnectIntervalSec: 5,
+    // ★ 2026-11-24：传输失败自动重试默认 0（不重试，保持既有行为）
+    transferAutoRetryCount: 0,
+    // ★ 2026-11-24：带宽优先级默认「传输优先」= 不节流，与升级前行为一致
+    transferTrafficMode: 'transfer',
+    // ★ 2026-11-24：重启后继续排队任务默认关（重启会自动发起真实传输，必须用户显式打开）
+    transferResumeQueueOnRestart: false,
     // ★ 2026-10-27（Deepseek-V4.1-Flash）：拖拽只投放到当前目录 —— 默认开（用户反馈：手滑停在
     //   文件夹行上，文件被静默吞进子目录，事后只能从传输记录的路径才看得出）
     dropToCurrentDir: true,

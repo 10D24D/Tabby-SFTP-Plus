@@ -4,8 +4,20 @@
  *   存储到 localStorage，避免污染 Tabby 配置文件
  * @创建人：DD1024z + Claude
  * @创建时间：2026-06-21
- * @修改人：DD1024z + Hy4
- * @修改时间：2026-11-09 — TransferLogEntry 新增可选 displayName：多选「拖出到系统」按源文件拆成
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-25 — 同日再追加：filter() 的 operation 筛选把历史 edit-upload/edit-download
+ *              按方向归并到 upload/download，配合对话框移除两个筛选项后仍能筛到老记录。
+ *              上一条：新增 autoRetryConflict —— 自动重试发现目标同名文件时打标，
+ *              传输记录面板显示醒目提示（后台重试不弹框打断用户）。
+ *              首条：TransferLogEntry 新增 autoRetryAttempts / autoRetryLimit：自动重试次数
+ *              由调度处写回并随日志持久化，传输记录面板显示「自动重试 2/3 次」。
+ *              与手动点重试按钮的 retryAttempts 分开记，避免两种口径混在一起。
+ *              2026-11-24 — TransferLogEntry 新增重试三件套 retryAttempts/retryResult/retriedAt：
+ *             它们写在**源失败记录**上（重试产生的新记录不填），由面板
+ *             _handleRetryTransfer 在发起前/完成后 update() 回写，用于对话框呈现
+ *             「已重试 N 次」「正在重试」「已重试成功」三种态；importFromJson 白名单同步放开，
+ *             备份恢复后重试状态不丢。
+ *              2026-11-09 — TransferLogEntry 新增可选 displayName：多选「拖出到系统」按源文件拆成
  *             N 条记录时，对话框的文件名列取它，否则 getLogFileName 会一律取 localPath 的
  *             basename（打包场景下 N 行全是同一个 ZIP 名）。导入白名单同步放开。
  *              2026-11-02 — 「清除/删除记录」清不掉（清完立刻复活）：save() 开头的
@@ -86,6 +98,28 @@ export type TransferLogEntry = {
    *   仅影响展示，导出/筛选/清除均不读它；旧记录无此字段时回退 getLogFileName 的原有逻辑。
    */
   displayName?: string
+  /**
+   * ★ 2026-11-24：失败重试的三件套（写在**源失败记录**上，不写在重试产生的新记录上）。
+   *   - `retryAttempts`：已点击重试的次数（再次点击时提示「第 N 次」）；
+   *   - `retryResult`：最近一次重试的结果 —— success 后对话框**隐藏 ↻**、改显「已重试成功」，
+   *     failed 时保留 ↻ 允许再试（重试本身也可能又失败）；
+   *   - `retriedAt`：最近一次重试的结束时间。
+   *   由面板 `_handleRetryTransfer` 在发起前/完成后分别 `update()` 回写，随日志一起持久化。
+   */
+  retryAttempts?: number
+  retryResult?: 'success' | 'failed'
+  retriedAt?: number
+  /**
+   * ★ 2026-11-25（Hy4 flash）：**自动**重试次数（与上面手动点 ↻ 的 retryAttempts 分开记）。
+   *   由 PanelTransferRuntime._tryScheduleAutoRetry 每次排定时写回，随日志持久化；
+   *   对话框用它显示「自动重试 2/3 次」，让用户看得到自动重试确实在跑。
+   */
+  autoRetryAttempts?: number
+  autoRetryLimit?: number
+  /** ★ 2026-11-25（Hy4 flash）：自动重试时目标路径已存在同名文件。
+   *  后台重试不弹框打断用户，改在传输记录上打这个标记 + 提示标签；
+   *  手动重试见 retryConflictAsk（弹确认框后才继续）。 */
+  autoRetryConflict?: boolean
 }
 
 const STORAGE_KEY = 'sftp-plus-transfer-logs'
@@ -434,6 +468,11 @@ export class SftpTransferLogService {
         transferMode: modes.has(mode) ? mode : undefined,
         fileCount: finiteNumber(source.fileCount),
         displayName: source.displayName == null ? undefined : String(source.displayName).slice(0, 512),
+        // ★ 2026-11-24：重试状态一并导入（备份恢复后「已重试成功」标记/次数不丢）
+        retryAttempts: finiteNumber(source.retryAttempts),
+        retriedAt: finiteNumber(source.retriedAt),
+        retryResult: source.retryResult === 'success' || source.retryResult === 'failed'
+          ? source.retryResult : undefined,
       })
     }
     this.logs = this._sanitizeIds(imported)
@@ -527,16 +566,31 @@ export class SftpTransferLogService {
   filter(options?: {
     operation?: TransferLogEntry['operation']
     success?: boolean
+    /** ★ 2026-11-24：按「是否仍在进行中」筛选——true 只留 pending（传输中/队列中），false 只留已结束 */
+    pending?: boolean
     profileName?: string
     since?: number  // timestamp (inclusive)
     until?: number  // timestamp (inclusive)
   }): TransferLogEntry[] {
     let result = [...this.logs]
     if (options?.operation) {
-      result = result.filter(l => l.operation === options.operation)
+      // ★ 2026-11-25（Hy4 flash）：筛选项移除 edit-* 后，历史记录的这两个 operation
+      //   按方向归并到「上传/下载」，否则用户选「上传」时找不到过去的编辑保存记录。
+      //   ⚠ 只归筛选口径，不改存储里的 operation 值（历史事实与重试方向映射仍依赖它）。
+      const op = options.operation
+      result = result.filter(l =>
+        l.operation === op ||
+        (op === 'upload' && l.operation === 'edit-upload') ||
+        (op === 'download' && l.operation === 'edit-download'),
+      )
     }
     if (options?.success !== undefined) {
       result = result.filter(l => !l.pending && l.success === options.success)
+    }
+    // ★ 2026-11-24：状态筛选新增「传输中」——pending 即未结束（含尚未开传的队列中条目）。
+    //   与上面的 success 互斥使用：面板只在选中「传输中」时传 pending=true。
+    if (options?.pending !== undefined) {
+      result = result.filter(l => (l.pending === true) === options.pending)
     }
     if (options?.profileName) {
       // 仅排除「明确归属其他连接」的记录；无 profile 归属（旧日志/未关联）仍显示，

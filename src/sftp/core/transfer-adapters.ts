@@ -2,8 +2,11 @@
  * 功能描述：SFTP+ transfer-adapters 逻辑聚合模块（由旧 core 多文件合并）
  * @创建人：DD1024z + Hy3
  * @创建时间：2026-07-16
- * @修改人：DD1024z + Step-5-Preview
- * @修改时间：2026-10-19 — P1 修复：标准传输通道上「暂停/取消被误判为失败」。宿主 upload()/
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-25 — issue #31：持续写入的 log 在下载期间增长时，分块通道按声明大小
+ *             裁掉最后一块的多余字节并停止（快照语义），不再触发「wrote > declared」硬上限；
+ *             -1 未知大小仍交回整文件通道、绝对硬上限不变。新增可单测的 clipChunkToRemaining()。
+ *             此前 2026-10-19 P1 修复：标准传输通道上「暂停/取消被误判为失败」。宿主 upload()/
  *              download() 的 catch 对任何异常都先 transfer.setStatus(msg)（本类 setStatus
  *              会把 failed 置位）再 cancel()——包括我们自己 pause()/cancel() 抛出的
  *              'Transfer paused'/'Transfer cancelled'。2026-09-25 把 isFailed()&&status
@@ -510,14 +513,17 @@ export class LocalPathFileUpload {
     await this.close()
   }
 
-  /** 暂停传输，返回当前已读取的字节偏移量（用于后续续传） */
+  /** 暂停传输，返回当前已**写入远端**的字节偏移量（用于后续续传） */
   async pause(): Promise<number> {
     // ★ 2026-07-25 B18：暂停不再 close fd。否则若此刻 read() 正在 fd.read()，
     //   fd 被关会抛 EBADF，被 uploadViaRawToTemp 的 readNext.catch 误判为错误，
     //   进而删掉半截 .tabby-upload 临时文件并 reject——与"暂停保留供续传"预期相反。
     //   保留 fd 直到传输结束（finish/取消/error 分支统一 close）；续传用新实例会重开 fd。
     this.paused = true
-    return this.completedBytes
+    // ★ 2026-11-24：续传偏移必须取「已交给写流」的量。旧实现返回 completedBytes（本地已读）：
+    //   暂停分支在 write 之前，最后一块 1MB 可能**读了但没写**，按已读偏移续传会跳过它 ⇒
+    //   远端文件缺一块。写侧游标启用后取两者的较小值，偏移与远端真实长度一致。
+    return this.writeCursor >= 0 ? Math.min(this.completedBytes, this.writeCursor) : this.completedBytes
   }
 
   /** 获取当前读取位置（用于续传恢复） */
@@ -565,13 +571,39 @@ export class LocalPathFileUpload {
 
   // 进度跟踪（兼容 tabby-core FileTransfer）
   private completedBytesForProgress = 0
+  /**
+   * ★ 2026-11-24（用户：「每个任务都显示 2.5MB/s？合计 17.3MB/s，这台服务器不可能有这个吞吐；
+   *   而且并发数加一条、合计就再涨一份」）：raw 写流通道的「**已交给写流**」字节游标。
+   *   -1 = 未启用（标准 upload() 通道仍走读侧口径，行为不变）。
+   *
+   *   为什么必须加：`read()` 一读到本地数据就 increaseProgress，而 raw 写流未 drain 时
+   *   用户态缓冲里可能压着大量尚未发出的数据 ⇒ 「读进度」无限领先于真实发送量。
+   *   面板的单条速度、合计速度、百分比全部取自 getCompletedBytes，于是 N 条并发流
+   *   各自都报出虚高速度，合计随并发数线性膨胀。
+   *   启用后 getCompletedBytes 取「读侧」与「已交出」的较小值：进度再也不会超过
+   *   真正交给写流的字节（配合 uploadViaRawToTemp 的 drain 门控，领先量收敛到
+   *   写流 highWaterMark 之内）。
+   */
+  private writeCursor = -1
+
+  /** 启用写侧游标（raw 通道专用）。以当前进度为起点 —— 续传偏移（resumeOffset）不会丢 */
+  enableWriteCursor(): void {
+    if (this.writeCursor < 0) this.writeCursor = this.completedBytesForProgress
+  }
+
+  /** 记录「本块已交给写流」；只在 enableWriteCursor() 之后生效 */
+  noteBytesHandedToStream(bytes: number): void {
+    if (this.writeCursor >= 0) this.writeCursor += bytes
+  }
 
   increaseProgress(bytes: number): void {
     this.completedBytesForProgress += bytes
   }
 
   getCompletedBytes(): number {
-    return this.completedBytesForProgress
+    // 未启用（标准 upload() 通道）：保持原口径
+    if (this.writeCursor < 0) return this.completedBytesForProgress
+    return Math.min(this.completedBytesForProgress, this.writeCursor)
   }
 }
 
@@ -624,6 +656,11 @@ export class LocalPathFileDownload {
 
   getSize(): number {
     return this.fileSize
+  }
+
+  /** ★ 2026-11-25 issue #31：已写字节数（含续传偏移）— 分块通道据此裁掉增长中的多余内容 */
+  getWrittenBytes(): number {
+    return this.completedBytes
   }
 
   async write(buffer: Buffer): Promise<void> {
@@ -951,6 +988,13 @@ export interface ByteTransferContext {
   trackTransfer?: TrackTransferFn
   onUploadError?: (remotePath: string, localPath: string, err: unknown) => void
   onDownloadError?: (remotePath: string, err: unknown) => void
+  /**
+   * ★ 2026-11-24：分块间让路（传输/浏览优先级）。返回本块写/读之前要等待的毫秒数，
+   *   0/未提供 = 不让路（「传输优先」，与升级前一致）。
+   *   机理：SFTP 浏览请求与传输数据共用同一条 SSH 通道，大块数据写满发送队列后，
+   *   readdir/stat 只能排在后面 —— 每块之间主动休息几毫秒，浏览请求才能插队进来。
+   */
+  browsePace?: () => number
 }
 
 export interface UploadByteOptions {
@@ -989,8 +1033,12 @@ export async function uploadViaRawToTemp(
   remotePath: string,
   up: LocalPathFileUpload,
   offset: number,
+  /** ★ 2026-11-24：每块写前让路毫秒数（浏览优先/智能模式），0/缺省 = 不让路 */
+  pace?: () => number,
 ): Promise<void> {
   const tempPath = remotePath + '.tabby-upload'
+  // ★ 2026-11-24：启用写侧进度游标（getCompletedBytes 取「读侧 / 已交出」的较小值）
+  up.enableWriteCursor()
   const writeStream = rawSftp.createWriteStream(tempPath, {
     flags: offset > 0 ? 'r+' : 'w',
     start: offset,
@@ -1026,6 +1074,43 @@ export async function uploadViaRawToTemp(
       cleanupListeners()
       reject(err)
     })
+    /**
+     * ★ 2026-11-24（用户：「每个任务 2.5MB/s、合计 17.3MB/s，这台服务器不可能有这个吞吐；
+     *   而且并发数加一条，合计就再涨一份」）：写一块，并按**背压**决定何时读下一块。
+     *
+     * 旧写法 `writeStream.write(buf, () => readNext())` 只认 cb：写流在数据进入用户态
+     * **缓冲**时就可能回调（不等对端 ACK / socket flush），于是 read() 能一路跑到文件尾，
+     * 而「读到的字节」正是面板单条/合计速度的唯一来源（getCompletedBytes）⇒ 每条流都
+     * 报出远高于真实发送量的速度，N 条相加就随并发数线性膨胀。
+     * 现在：write() 返回 false（内部缓冲已超 highWaterMark）时**必须等 drain** 再读下一块，
+     * 返回 true 时才继续 —— 读进度最多领先一个 highWaterMark，跟着真实发送节奏走。
+     */
+    const writeAndContinue = (buf: Buffer) => {
+      let continued = false
+      const continueRead = () => {
+        if (continued) return
+        continued = true
+        readNext()
+      }
+      let accepted: boolean
+      try {
+        // ⚠ 不传 cb：cb 在部分实现里「数据入队即回调」，正是虚高的根源（见上）。
+        //   只认返回值：true = 未超 highWaterMark，可直接读下一块；false = 必须等 drain。
+        accepted = writeStream.write(buf)
+      } catch {
+        // 已结束的流：后续由 error/finish 事件收口
+        return
+      }
+      // 本块已交给写流（进度游标；见 LocalPathFileUpload.writeCursor 注释）
+      up.noteBytesHandedToStream(buf.length)
+      if (accepted) {
+        continueRead()
+      } else {
+        // 兜底：极少数实现可能不 emit drain —— 不能让传输永久卡在这一块
+        const guard = setTimeout(continueRead, 30000)
+        writeStream.once('drain', () => { clearTimeout(guard); continueRead() })
+      }
+    }
     const readNext = () => {
       up.read().then((buf) => {
         // 取消（非暂停）：销毁流 + 删除临时文件
@@ -1043,7 +1128,14 @@ export async function uploadViaRawToTemp(
           return
         }
         if (buf.length === 0) { writeStream.end(); return }
-        writeStream.write(buf, () => readNext())
+        // ★ 2026-11-24：块间让路——浏览优先/智能模式下给 readdir/stat 插队的机会；
+        //   定时器期间的暂停/取消由下一轮 readNext 开头的判定兵接（流不会多写一块）
+        const waitMs = pace?.() ?? 0
+        if (waitMs > 0) {
+          setTimeout(() => writeAndContinue(buf), waitMs)
+        } else {
+          writeAndContinue(buf)
+        }
       }).catch((e: unknown) => {
         // 暂停：fd 保留未关，read() 正常返回不会走到这里；但若竞态下 read 抛错，
         // 安全结束并保留 .tabby-upload 临时文件（供续传），不得删除。
@@ -1101,7 +1193,7 @@ export async function uploadLocalFile(
     if (typeof rawSftp?.createWriteStream === 'function') {
       // ★ 2026-07-25 B13：优先走 raw stream 写 .tabby-upload 临时文件，
       //   支持暂停保留 / 取消删除 / 续传，规避 tabby-ssh upload() 的"空块=完成"陷阱
-      await uploadViaRawToTemp(rawSftp, remotePath, up, 0)
+      await uploadViaRawToTemp(rawSftp, remotePath, up, 0, ctx.browsePace)
     } else {
       // 兜底：无 raw stream 时用标准 upload API（取消即 abort，不支持续传）
       await ctx.session.upload(remotePath, up as any)
@@ -1201,6 +1293,17 @@ export function isTimeoutLike(e: unknown): boolean {
   return /timed?\s*out|etimedout/i.test(s)
 }
 
+/**
+ * 把一块下载数据裁到「声明大小的剩余字节」（issue #31：持续写入的日志在下载期间增长）。
+ * ⛔ 只裁超出部分：声明大小以内的字节一个不少；remaining<=0 返回空块让调用方直接收尾。
+ * @创建人：DD1024z + Hy4 flash
+ * @创建时间：2026-11-25
+ */
+export function clipChunkToRemaining(chunk: Buffer, remaining: number): Buffer {
+  if (remaining <= 0) return Buffer.alloc(0)
+  return chunk.length > remaining ? chunk.subarray(0, remaining) : chunk
+}
+
 /** ★ 2026-09-26 P0：分块下载结果四态 */
 type ChunkedReadOutcome =
   | { kind: 'done' }
@@ -1235,6 +1338,8 @@ async function downloadViaChunkedRead(
   dl: LocalPathFileDownload,
   declaredSize: number,
   externalAbort?: () => boolean,
+  /** ★ 2026-11-24：每块读前让路毫秒数（浏览优先/智能模式），0/缺省 = 不让路 */
+  pace?: () => number,
 ): Promise<ChunkedReadOutcome> {
   // 大小未知 → 无法用 size 校验发现错位，交回整文件通道（保持既有语义）
   if (!(declaredSize > 0)) return { kind: 'unsupported' }
@@ -1264,6 +1369,13 @@ async function downloadViaChunkedRead(
       if (externalAbort?.()) return { kind: 'aborted', reason: 'external' }
       // 已收满声明大小：不必再等 EOF（少一次请求，也避免服务端迟迟不返 EOF 时挂住）
       if (dl.isComplete()) return { kind: 'done' }
+      // ★ 2026-11-25 issue #31：文件在读取期间持续增长时，写满快照大小就收尾，不再多读一块
+      if (dl.getWrittenBytes() >= declaredSize) return { kind: 'done' }
+
+      // ★ 2026-11-24：读下一块前让路——浏览请求与传输共用同一 SSH 通道，
+      //   块间休息几毫秒能让 readdir/stat 插进请求队列，显著降低浏览卡顿
+      const paceMs = pace?.() ?? 0
+      if (paceMs > 0) await new Promise(r => setTimeout(r, paceMs))
 
       let chunk: Uint8Array | null = null
       let lastErr: unknown = null
@@ -1305,7 +1417,12 @@ async function downloadViaChunkedRead(
         return { kind: 'failed', error: lastErr }
       }
       if (!chunk.length) return { kind: 'done' } // EOF
-      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+      const raw = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength)
+      // ★ 2026-11-25 issue #31：最后一块可能超出 readdir 记下的大小（日志持续追加），
+      //   只写快照大小内的字节；write() 写满即标记 complete，下一轮 isComplete() 直接收尾。
+      //   ⛔ 未知大小（-1）根本不进本通道，绝对硬上限与超声明大小的兜底抛错均原样保留。
+      const buf = clipChunkToRemaining(raw, declaredSize - dl.getWrittenBytes())
+      if (!buf.length) return { kind: 'done' }
       try {
         await dl.write(buf)
       } catch (e) {
@@ -1446,7 +1563,7 @@ export async function downloadRemoteFile(
     //   连续 4 分钟零字节进展才判死），已落盘字节不丢、不必整文件从头再来。
     //   宿主无句柄式 open()、或文件大小未知（无从检出读错位）时返回
     //   unsupported，回退下方整文件通道，完整保留其超时重试与「.tmp 已收满」兜底能力。
-    const chunked = await downloadViaChunkedRead(ctx.session, remotePath, dl, sz, opts.shouldAbort)
+    const chunked = await downloadViaChunkedRead(ctx.session, remotePath, dl, sz, opts.shouldAbort, ctx.browsePace)
     if (chunked.kind === 'failed') {
       // 分块通道已耐心重试到「连续 4 分钟零字节进展」仍失败 —— 此刻服务端已被证明完全无响应，
       // 再退回整文件通道只是把同一处境重放一遍，如实记失败并清掉 .tmp 残留即可

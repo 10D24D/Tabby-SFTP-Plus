@@ -1,9 +1,10 @@
 ﻿<!-- SFTP+ 浮动面板组件模板
      @创建人：DD1024z + Claude
      @创建时间：2026-06-21
-     @修改人：DD1024z + Hy4
-     @修改时间：2026-11-13
+     @修改人：DD1024z + Hy4 flash
+     @修改时间：2026-11-26
      修改情况：
+       - 2026-11-26 (Hy4 flash)：三处 sftp-file-pane 补 [compactToolbarHidden] 绑定（面板过窄时临时隐藏连接标识 🌐 远程 ▾；用户纠正后不再隐藏 filter/bookmark/hidden）
        - 2026-11-13 (Hy4)：根元素按 fullRowSelection 挂 no-full-row-select 类（关闭整行选中时行宽只到最后一列）；表头右键菜单补 [showFullRowSelection] 绑定
        - 2026-11-13 (Hy4，同日复审)：表头仍整行显示（右侧空白可呼出表头右键菜单）；根元素按 headerBorderEffective 挂 no-header-border 类控制表头底边线；表头菜单补 [showHeaderBottomBorder] 绑定
        - 2026-10-27 (Deepseek-V4.1-Flash)：⋯ 折叠菜单作为 overflow 项进入 topBarOrder **参与拖拽排序**（默认排在 ✕ 之前）；模板在 *ngFor 里单开一个 overflow 分支渲染 #tbOverflowBtn，删掉上一版「塞进 close 分支 + 末尾兜底」的两处特判
@@ -42,7 +43,7 @@
       </div>
       <div class="sftp-main">
       <!-- 顶部标题栏 -->
-      <div class="top-bar" (mousedown)="onTopBarMouseDown($event)" (contextmenu)="onTopBarContextMenu($event)">
+      <div class="top-bar" (mousedown)="onTopBarMouseDown($event)" (contextmenu)="onTopBarContextMenu($event)" (dblclick)="toggleMaximize()">
         <span class="title">SFTP+</span>
         <!-- 顶栏连接地址（issue #27 P3：选择器下沉到顶栏地址栏下方，全局唯一浮层）：
              双栏可点击分段（左↔右）切换对应端点；单栏仅远程芯片。 -->
@@ -273,6 +274,9 @@
           </button>
             <button *ngIf="item === 'transferLog'" class="btn-link btn-icon btn-transfer-log" (click)="toggleTransferLog()"
                     [class.active]="showTransferLog"
+                    [class.has-active-transfers]="transfers.length > 0 && transferLogButtonIndicator && _failedTransferCount === 0"
+                    [class.all-completed]="_allCompletedCount > 0 && transferLogButtonIndicator && _failedTransferCount === 0"
+                    [class.has-failed-transfers]="_failedTransferCount > 0 && transferLogButtonIndicator"
                     title="{{ i18n.t('transfer.log') }}">
 <ng-container *ngTemplateOutlet="tbIconTransferLog"></ng-container>
           </button>
@@ -389,6 +393,7 @@
           (pathCollapsedClick)="onPathCollapsedMenu('local', $event)"
           [paneCustomOrder]="paneCustomOrder"
           [paneHiddenItems]="paneHiddenItems"
+          [compactToolbarHidden]="compactToolbarHidden"
           [showHidden]="showHiddenLocal"
           (pathInputChange)="localPathInput = $event"
           (pathEnter)="goToLocalPathInput()"
@@ -491,6 +496,7 @@
           (pathCollapsedClick)="onPathCollapsedMenu('remote', $event)"
           [paneCustomOrder]="paneCustomOrder"
           [paneHiddenItems]="paneHiddenItems"
+          [compactToolbarHidden]="compactToolbarHidden"
           [showHidden]="showHiddenRemote"
           (pathInputChange)="remotePathInput = $event"
           (pathEnter)="goToRemotePathInput()"
@@ -593,6 +599,7 @@
           (pathCollapsedClick)="onPathCollapsedMenu('rl', $event)"
           [paneCustomOrder]="paneCustomOrder"
           [paneHiddenItems]="paneHiddenItems"
+          [compactToolbarHidden]="compactToolbarHidden"
           [showHidden]="_rlShowHidden"
           (pathInputChange)="_rlPathInput = $event"
           (pathEnter)="_rlPathEnter()"
@@ -658,9 +665,9 @@
 
       </div>
 
-      <!-- 传输队列：无任务时不渲染，避免底部留白 -->
+      <!-- ★ 2026-11-23：传输队列条件显示（受设置控制） -->
       <sftp-transfer-queue
-        *ngIf="transfers.length && !transfersHidden"
+        *ngIf="_effectiveShowTransferProgressBar && transfers.length && !transfersHidden"
         [i18n]="i18n"
         [transfers]="transfers"
         [hidden]="transfersHidden"
@@ -804,6 +811,7 @@
         [activeTransferCount]="transfers.length"
         [transfersHidden]="transfersHidden"
         [transfersMinimized]="transfersMinimized"
+        [activeTransfers]="transfers"
         [exportFormat]="exportFormat"
         (exportFormatChange)="exportFormat = $event"
         (close)="showTransferLog = false"
@@ -813,9 +821,14 @@
         (filterTimeRangeChange)="logFilterTimeRange = $event"
         (filterDateFromChange)="logFilterDateFrom = $event"
         (filterDateToChange)="logFilterDateTo = $event"
-        (showTransfers)="transfersHidden = false; transfersMinimized = false"
+        (showTransfers)="_forceShowTransferPanel()"
         (export)="exportLog()"
-        (clear)="clearLog()">
+        (clear)="clearLog()"
+        (pauseTransfer)="_handlePauseTransfer($event)"
+        (resumeTransfer)="_handleResumeTransfer($event)"
+        (cancelTransfer)="_handleCancelTransfer($event)"
+        (retryTransfer)="_handleRetryTransfer($event)"
+        (deleteEntry)="_handleDeleteLogEntry($event)">
       </sftp-transfer-log-dialog>
 
       <!-- 文件冲突对话框 -->
@@ -855,6 +868,7 @@
         [canView]="canViewEntry(contextMenuEntry)"
         [canEdit]="canEditEntry(contextMenuEntry)"
         [canTransfer]="_ctxCanTransfer"
+        [peerSingleFileSelected]="_ctxPeerSingleFileSelected"
         [modKey]="modKey"
         [menuOrder]="contextMenuOrder"
         [panelHotkeyShortcuts]="contextMenuHotkeyShortcuts"
@@ -879,6 +893,14 @@
         (menuAction)="onContextMenuAction($event)"
         (headerAction)="onHeaderMenuAction($event)">
       </sftp-context-menu>
+
+      <!-- 文件内容比对结果（★ 2026-11-24：双栏各选一个文件 → 右键「比对文件」） -->
+      <sftp-compare-files-dialog
+        [i18n]="i18n"
+        [visible]="compareVisible"
+        [data]="compareData"
+        (close)="closeCompareDialog()">
+      </sftp-compare-files-dialog>
 
       <sftp-perm-dialog
         [i18n]="i18n"
@@ -948,6 +970,7 @@
         [content]="editorContent"
         [error]="editorError"
         [showSystemAction]="editorShowSystemAction"
+        [showSourceSystemAction]="editorSourceSystemAction"
         [showLineNumbers]="showTextLineNumbers"
         [wordWrap]="showTextWordWrap"
         [externalEditPrompt]="editorExternalDirty && editorIsRemote"
@@ -956,7 +979,8 @@
         (lineNumbersChange)="onTextViewLineNumbersChange($event)"
         (save)="saveEditor()"
         (cancel)="closeEditor()"
-        (systemAction)="openEditorInSystem()">
+        (systemAction)="openEditorInSystem()"
+        (sourceSystemAction)="openEditorSourceInSystem()">
       </sftp-editor-dialog>
       </div>
 

@@ -39,6 +39,8 @@ import { SftpViewerDialogComponent } from './sftp/components/sftp-viewer-dialog.
 import { SftpEditorDialogComponent } from './sftp/components/sftp-editor-dialog.component'
 import { SftpTextContextMenuComponent } from './sftp/components/sftp-text-context-menu.component'
 import { SftpCwdSetupDialogComponent } from './sftp/components/sftp-cwd-setup-dialog.component'
+// ★ 2026-11-24（用户诉求）：双栏比对文件结果对话框
+import { SftpCompareFilesDialogComponent } from './sftp/components/sftp-compare-files-dialog.component'
 
 
 @NgModule({
@@ -67,6 +69,7 @@ import { SftpCwdSetupDialogComponent } from './sftp/components/sftp-cwd-setup-di
     SftpEditorDialogComponent,
     SftpTextContextMenuComponent,
     SftpCwdSetupDialogComponent,
+    SftpCompareFilesDialogComponent,
 
   ],
   providers: [

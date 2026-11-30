@@ -3,8 +3,15 @@
  * 功能描述：承载文件查看（文本/图片预览）与编辑器（在系统中编辑、自动同步、保存回传）逻辑与状态，供浮动面板组件继承
  * @创建人：DD1024z + Hy3
  * @创建时间：2026-07-11
- * @修改人：DD1024z + Deepseek-V4.1-Flash
- * @修改时间：2026-11-05 — 新增 ctxOpenFile（右键「打开」唯一分派点）与 openShouldEdit 判据：
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-25 — 编辑器不再写「编辑加载」传输记录（读文件不算传输，失败已有
+ *              editorError + toast 反馈）；「编辑保存」改以普通 upload 记账，传输记录显示
+ *              「上传」并与重试/冲突检测口径统一。_logEditorTransfer 已无调用方，两处声明一并删。
+ *              TransferLogEntry 的 edit-* 成员只保留给历史记录显示兼容。
+ *              2026-11-25 — 编辑器超 5 MB / 加载失败时底栏新增「在系统中打开」：在
+ *              _validateEditEntry 记住条目来源（本地路径 / 远程路径+size+mode+session），
+ *              错误态下绕过面板内编辑上限，下载到临时目录交系统默认程序；不动上限本身。
+ *              2026-11-05 — 新增 ctxOpenFile（右键「打开」唯一分派点）与 openShouldEdit 判据：
  *              按文件类型决定进编辑器（文本/svg）还是查看器（图片、以及「允许所有类型」放行的杂项二进制），
  *              双击 _activateEntry 复用同一判据；_editLocalFile/_editRemoteFile 由 private 放宽为 protected。
  *              2026-10-26 — 两处 `window.confirm()` 换成面板内确认框（askConfirm）：编辑器「未保存
@@ -58,7 +65,6 @@ import * as fsSync from 'fs'
 import { SFTPSessionLike, SFTPFile } from '../../services/sftp.service'
 import type { LocalEntry } from '../core/panel-types'
 import type { ViewerMode } from '../components/sftp-viewer-dialog.component'
-import type { TransferLogEntry } from '../../services/sftp-transfer-log.service'
 import {
   isViewableRemoteFileType, isEditableRemoteFileType, isImageFile,
   isBinaryBuffer, bufferToText, bufferToDataUrl, canRoundTripSafely,
@@ -86,16 +92,10 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
   protected closeContextMenu(): void { /* overridden by subclass */ }
   protected showToast(_message: string, _ms?: number): void { /* overridden by subclass */ }
   protected async refreshLocal(): Promise<void> { /* overridden by subclass */ }
-  protected async _doUpload(_remotePath: string, _localPath: string, _logOperation?: 'upload' | 'edit-upload', _session?: SFTPSessionLike | null): Promise<boolean> { return false /* overridden by subclass */ }
-  protected _logEditorTransfer(
-    _operation: 'edit-upload' | 'edit-download',
-    _remotePath: string,
-    _localPath: string,
-    _size: number,
-    _success: boolean,
-    _startTime: number,
-    _failReason?: TransferLogEntry['failReason'],
-  ): void { /* overridden by subclass */ }
+  protected async _doUpload(_remotePath: string, _localPath: string, _logOperation?: 'upload', _session?: SFTPSessionLike | null): Promise<boolean> { return false /* overridden by subclass */ }
+  // ★ 2026-11-25（Hy4 flash）：编辑器「加载」不再写传输记录（读文件不算传输），
+  //   「保存」改以普通 upload 记账 —— 原 _logEditorTransfer 已无调用方，连同声明一起删掉。
+  //   TransferLogEntry 里的 edit-upload/edit-download 仅保留给历史记录显示兼容。
   /** 可由面板覆写，从设置读取可查看/编辑的文本扩展名白名单。 */
   protected getCustomEditableExtensions(): string[] { return [] }
   /** 可由面板覆写：忽略扩展名白名单，允许查看与编辑所有非目录文件。 */
@@ -177,6 +177,20 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
   _editorSavePath = ''
   /** ★ 2026-10-18 issue #27：当前编辑的远程文件所用会话（下载/基线 stat/保存回传全按它路由） */
   protected _editorSession: SFTPSessionLike | null = null
+  /**
+   * ★ 2026-11-25（Hy4 flash）：当前尝试打开的「文件来源」，供编辑器错误态的「在系统中打开」使用。
+   *   ⛔ 必须在 _validateEditEntry 里留底：20 MB 这类文件在进入 _openEditorShell 之前就被
+   *   5 MB 上限挡掉，editorLocalPath 恒为空、正常系统打开按钮拿不到路径；而系统默认程序
+   *   打开不需要面板内编辑器，因此这里保留远程路径 + stat 得到的 size/mode + 归属会话。
+   */
+  private _editorOpenSource: {
+    isRemote: boolean
+    localPath: string
+    remotePath: string
+    size: number
+    mode: number
+    session: SFTPSessionLike | null
+  } | null = null
   /** 打开远程编辑时的基线 mtime/size，保存前冲突检测用 */
   private _editorRemoteBaseline: { mtimeMs: number; size: number } | null = null
   _editorFileWatcher: fsSync.FSWatcher | null = null
@@ -489,6 +503,15 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
     if (!entry || entry.isDirectory) return false
     // ★ 2026-10-18 issue #27：按传入会话判定（左栏远程=第二会话）
     if (isRemote && !session) return false
+    // ★ 2026-11-25（Hy4 flash）：留底来源，供 5 MB 超限错误态的「在系统中打开」绕过编辑器上限
+    this._editorOpenSource = {
+      isRemote,
+      localPath: isRemote ? '' : ((entry as LocalEntry).linkTarget || entry.fullPath),
+      remotePath: isRemote ? entry.fullPath : '',
+      size: entry.size ?? 0,
+      mode: (entry as SFTPFile).mode ?? 0o644,
+      session: session ?? null,
+    }
     this.closeContextMenu()
     if (!this.isFileNameEditable(entry.name)) {
       this.showToast(this.i18n.t('editor.typeNotSupported'))
@@ -572,7 +595,6 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
     const editSession = opts.session ?? this.sftpSession
     this._editorSession = editSession
     if (opts.isRemote && editSession && opts.remoteSavePath != null) {
-      const loadStart = Date.now()
       try {
         const tempPath = await downloadRemoteToTempFile(
           editSession,
@@ -599,7 +621,7 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
           this.editorError = this.i18n.t('viewer.binaryNotSupported')
           await this._cleanupEditorTemp()
           this.editorLocalPath = ''
-          this._logEditorTransfer('edit-download', opts.remoteSavePath, tempPath, opts.remoteSize ?? 0, false, loadStart, 'error')
+          // 加载失败有 editorError + toast 反馈，不再写「编辑加载」传输记录
         } else {
           // ★ 2026-10-09：同本地路径，记录真实编码（远程 GBK 文件同样不能按原编码写回）
           const decoded = bufferToText(buf)
@@ -607,7 +629,7 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
           this.editorEncoding = decoded.encoding
           this.editorContent = text
           this.editorOriginalContent = text
-          this._logEditorTransfer('edit-download', opts.remoteSavePath, tempPath, opts.remoteSize ?? buf.length, true, loadStart)
+          // 打开编辑器读文件不算传输，不写传输记录（用户 2026-11-25 要求）
         }
         this._editorSavePath = opts.remoteSavePath
         // ★ 2026-08-26 H5：记录打开时远端基线，保存前做冲突检测
@@ -637,7 +659,7 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
         await this._cleanupEditorTemp()
         this.editorLocalPath = ''
         this._editorRemoteBaseline = null
-        this._logEditorTransfer('edit-download', opts.remoteSavePath, '', opts.remoteSize ?? 0, false, loadStart, 'error')
+        // 同上：加载异常不写传输记录
       } finally {
         if (gen === this._editorGen) {
           this.editorLoading = false
@@ -782,6 +804,35 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
   }
 
   /**
+   * ★ 2026-11-25（Hy4 flash）：编辑器**错误态**的「在系统中打开」。
+   *   与 openEditorInSystem 的区别：不依赖 editorLocalPath（超限/加载失败时它已被清空），
+   *   而是用 _validateEditEntry 留底的来源直接交系统默认程序；远程走不设 maxBytes 的
+   *   _openRemotePathInSystem，因此 20 MB 日志不会被面板内 5 MB 编辑上限挡住。
+   */
+  get editorSourceSystemAction(): boolean {
+    if (!this.editorVisible || !this.editorError || this.editorLoading || this.editorSaving) return false
+    const src = this._editorOpenSource
+    if (!src) return false
+    if (!src.isRemote) return !!src.localPath
+    return !!src.remotePath && !!(src.session ?? this.sftpSession)
+  }
+
+  openEditorSourceInSystem(): void {
+    if (!this.editorSourceSystemAction) return
+    const src = this._editorOpenSource!
+    if (!src.isRemote) {
+      this._openPathInSystem(src.localPath, { waitForModRelease: true })
+      return
+    }
+    void this._openRemotePathInSystem(
+      src.remotePath,
+      src.size,
+      src.mode,
+      src.session ?? this.sftpSession,
+    )
+  }
+
+  /**
    * ★ 2026-10-23（Deepseek-V4.1-Flash）：查看器底栏「在系统中编辑」。
    *   ① 把当前查看器**就地换成面板内编辑器**（同一文件，可继续改）；
    *   ② 再用系统默认程序打开编辑器那份本地副本（这才符合“在系统中编辑”的字面语义）。
@@ -857,15 +908,35 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
 
   /** 远程文件下载到临时目录后用系统默认程序打开（★ 2026-10-18：session 归属参数化，左栏远程=第二会话） */
   protected async _openRemoteInSystem(entry: SFTPFile, session: SFTPSessionLike | null = null): Promise<void> {
+    if (!entry || entry.isDirectory) return
+    await this._openRemotePathInSystem(
+      entry.fullPath,
+      entry.size ?? 0,
+      entry.mode ?? 0o644,
+      session,
+    )
+  }
+
+  /**
+   * ★ 2026-11-25（Hy4 flash）：按路径打开远程文件（编辑器错误态复用）。
+   *   ⛔ 不传 maxBytes / requireExactSize —— 这条通道只把文件交系统默认程序看，
+   *   不需要面板内编辑器那份 5 MB 上限；下载仍按打开时声明的大小取快照。
+   */
+  private async _openRemotePathInSystem(
+    remotePath: string,
+    size: number,
+    mode: number,
+    session: SFTPSessionLike | null = null,
+  ): Promise<void> {
     const sftp = session ?? this.sftpSession
-    if (!entry || entry.isDirectory || !sftp) return
+    if (!remotePath || !sftp) return
     try {
       this.showToast(this.i18n.t('viewer.loading'))
       const localPath = await downloadRemoteToTempFile(
         sftp,
-        entry.fullPath,
-        entry.size ?? 0,
-        entry.mode,
+        remotePath,
+        size,
+        mode,
       )
       // ★ 2026-09-21 P2：登记临时文件，面板销毁时统一清理（此前无任何清理路径，逐次泄漏）
       this._systemOpenTempFiles.push(localPath)
@@ -1061,7 +1132,9 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
             }
           } catch { /* stat 失败则继续尝试上传 */ }
         }
-        const uploaded = await this._doUpload(this._editorSavePath, this.editorLocalPath, 'edit-upload', this._editorSession)
+        // ★ 2026-11-25（Hy4 flash）：保存远程文件就是上传，操作名改走普通 upload：
+        //   传输记录显示「上传」而非「编辑保存」，且与手动重试/冲突检测口径统一。
+        const uploaded = await this._doUpload(this._editorSavePath, this.editorLocalPath, 'upload', this._editorSession)
         // ★ 2026-08-26 C5：必须检查上传结果，失败时保留 dirty 与编辑器
         if (!uploaded) {
           this.showToast(this.i18n.t('editor.saveFailed'))
@@ -1153,6 +1226,7 @@ export abstract class SftpPanelViewerController extends SftpPanelColumnControlle
     this._editorSavePath = ''
     this._editorRemoteBaseline = null
     this._editorSession = null
+    this._editorOpenSource = null
     this.editorIsRemote = false
   }
 

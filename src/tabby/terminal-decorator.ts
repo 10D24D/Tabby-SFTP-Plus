@@ -190,6 +190,7 @@ export class SftpTerminalDecorator extends TerminalDecorator {
     try { this.sftpConfig = this.injector.get(SftpConfigService, null as any) } catch { this.sftpConfig = null }
     log.info('Decorator ready')
     this._applyNativeBtnHideRule()
+    this._applyToolbarBtnHideRule()
     this._subscribeHotkeys()
   }
 
@@ -606,8 +607,11 @@ export class SftpTerminalDecorator extends TerminalDecorator {
 
     this.subscribeUntilDetached(terminal, { unsubscribe: () => clearInterval(timer) })
 
-    // 监听设置变更 → 重新应用隐藏规则
-    const handler = () => this._applyNativeBtnHideRule()
+    // 监听设置变更 → 重新应用隐藏规则（原生按钮 + 本插件工具栏按钮/本地占位带）
+    const handler = () => {
+      this._applyNativeBtnHideRule()
+      this._applyToolbarBtnHideRule()
+    }
     window.addEventListener('sftp-plus-settings-changed', handler)
     this.subscribeUntilDetached(terminal, { unsubscribe: () => window.removeEventListener('sftp-plus-settings-changed', handler) })
   }
@@ -674,6 +678,41 @@ export class SftpTerminalDecorator extends TerminalDecorator {
     return this._readBoolConfig('singleWorkspaceInstance', 'sftp-plus-settings.singleWorkspaceInstance', true)
   }
 
+  /**
+   * issue #33：隐藏本插件注入的终端工具栏 SFTP+ 按钮。
+   * 关掉后面板仍可用快捷键打开；本地终端连 40px 占位带一起隐藏，命令行回到顶行。
+   * @修改人：DD1024z + claude-opus-6（底层：claude-opus-6） @修改时间：2026-11-30
+   */
+  private _shouldHideToolbarButton(): boolean {
+    return this._readBoolConfig('hideToolbarButton', 'sftp-plus-settings.hideToolbarButton', false)
+  }
+
+  /** 设置页开关切换后即时隐藏/恢复按钮与本地占位带（幂等：按 data 属性找全局 style）。
+   *  按钮 DOM 仍保留（CSS display:none），避免 observer 误判「按钮被移除」反复重注入；
+   *  切回显示时状态高亮、事件监听都还在。 */
+  private _applyToolbarBtnHideRule(): void {
+    const hide = this._shouldHideToolbarButton()
+    const existing = document.querySelector('style[data-sftp-plus-hide-toolbar-btn="1"]') as HTMLStyleElement | null
+    if (hide) {
+      if (!existing) {
+        const style = document.createElement('style')
+        style.setAttribute('data-sftp-plus-hide-toolbar-btn', '1')
+        style.textContent = `
+          button[data-tabby-sftp-plus-button="1"],
+          .sftp-plus-local-toolbar,
+          .sftp-plus-local-toolbar-spacer {
+            display: none !important;
+          }
+        `
+        document.head.appendChild(style)
+      }
+    } else if (existing) {
+      existing.remove()
+    }
+    // 占位带消失后终端内容区高度变化，通知 xterm 重新 fit（本地终端尤其需要）
+    try { window.dispatchEvent(new Event('resize')) } catch { /* ignore */ }
+  }
+
   private _readBoolConfig(cfgKey: string, lsKey: string, fallback: boolean): boolean {
     // 优先走统一配置服务（新嵌套路径）
     const newPath = this._mapCfgToNewPath(cfgKey)
@@ -712,6 +751,7 @@ export class SftpTerminalDecorator extends TerminalDecorator {
       openInNewTabByDefault: 'openInNewTabByDefault',
       singleWorkspaceInstance: 'singleWorkspaceInstance',
       hideNativeSFTPButton: 'hideNativeSFTPButton',
+      hideToolbarButton: 'hideToolbarButton',
     }
     return map[cfgKey] || null
   }

@@ -4,8 +4,26 @@
  *   支持双存储模式：Tabby 配置（config.yaml）或 浏览器缓存（localStorage）
  * @创建人：DD1024z + Hy3 preview
  * @创建时间：2026-06-21
- * @修改人：DD1024z + Hy4
- * @修改时间：2026-11-13 — 「表格样式」新增整行选中开关（默认开 = 保持现状）：写 localStorage 供面板读取，
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-25 — 更新日志弹窗标题行右上角补 × 关闭按钮（原来只有右下角一个「关闭」，
+ *              弹窗 80vh 高时要滚到底才能关）；标题行改 flex + space-between，× 复用 app.close 文案
+ *              零新增 i18n，右下角按钮保留。
+ *              2026-11-24 — 「传输设置」分区新增「重启后继续传输任务」开关（默认关，键
+ *              transferResumeQueueOnRestart；用户原话：「重启后继续传输任务」）：面板连接成功后
+ *              把上次未开始的排队条目重新入队，已开始传的不自动续传。六处登记齐（字段 / 模板 /
+ *              _readFromConfig / _saveToConfig / 导出两条路径 / 导入校验），
+ *              EXPORT_CATEGORY_FIELDS.transfer 同步补键；新增 3 个 i18n key × 24 语言
+ *              （脚本 scripts/add-resume-queue-i18n.mjs）。
+ *              2026-11-24 — 「功能性」分区新增「断线自动重连」开关 + 重连间隔（默认关，键
+ *              autoReconnect / reconnectIntervalSec）；「传输设置」分区新增「失败自动重试次数」（0–5，
+ *              默认 0 = 不重试，键 transferAutoRetryCount）与「带宽优先级」三档（传输优先 / 浏览优先 /
+ *              智能，默认 transfer = 零节流，键 transferTrafficMode）。四项均六处登记齐（字段 / 模板 /
+ *              _readFromConfig / _saveToConfig / 导出两条路径 / 导入校验），外加 EXPORT_CATEGORY_FIELDS
+ *              （autoReconnect、reconnectIntervalSec → other；transferAutoRetryCount、transferTrafficMode → transfer）；
+ *              新增 normalizeReconnectIntervalSec / normalizeTransferAutoRetryCount / normalizeTransferTrafficMode
+ *              三个归一化函数（外部 JSON 不可信，导入侧同样夹界/白名单）；新增 14 个 i18n key × 24 语言
+ *              （脚本 scripts/add-traffic-priority-i18n.mjs）。
+ *              2026-11-13 — 「表格样式」新增整行选中开关（默认开 = 保持现状）：写 localStorage 供面板读取，
  *              同日追加（用户复审）：表格样式再加「显示表头底边线」三态开关（跟随 / 显式开 / 显式关）
  *              与「恢复跟随整行选中」入口；新增 loadTableSettingTri 三态读取，接线补齐导出导入全链路。
  *              config 镜像 tableFullRowSelection 供导出导入；接线补齐 EXPORT_CATEGORY_FIELDS、
@@ -302,6 +320,130 @@ import { log } from '../services/sftp-logger'
 /** Tabby 设置页中 SFTP+ 侧栏项 ID（与 SettingsTabProvider.id 一致） */
 export const SFTP_PLUS_SETTINGS_TAB_ID = 'sftp-settings'
 
+// ★ 2026-11-23（修复）：通过 webpack asset/source 在构建期内联 CHANGELOG.md 全文。
+//   运行时按 __dirname 推算插件目录再读文件不可靠：webpack 单文件打包后 __dirname 恒指向 dist/，
+//   而 Link / Copy / npm 三种安装形态下 dist 与插件根的层级各不相同，路径推算必然失配（弹窗永远「找不到文件」）。
+//   内联后内容随版本一同打包分发，与 .po 语言文件同一成熟模式，离线可用且零路径依赖。
+const changelogMd = require('../../CHANGELOG.md')
+
+/**
+ * ★ 2026-11-23：极简 Markdown 渲染（零依赖，输出安全 HTML）
+ * 支持：标题(#~###)、无序列表、分隔线、表格、代码围栏、行内粗体/斜体/代码/链接、段落。
+ * 安全：先对全文做 HTML 转义，再套用自己生成的标签；链接仅放行 http(s)；
+ *       原始 HTML 标签（如 <details>）不注入页面 —— 预处理为纯文本/加粗文本形式。
+ */
+function renderChangelogMarkdown(md: string): string {
+  const escapeHtmlText = (text: string): string => text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;')
+
+  // 预处理：原生 <details>/<summary> 转为纯文本形式（<summary> 内容变加粗段落，开闭标签丢弃）
+  const preprocessed = md
+    .replace(/\r\n/g, '\n')
+    .replace(/^<details>$/gm, '')
+    .replace(/^<\/details>$/gm, '')
+    .replace(/^<summary>(.*)<\/summary>$/gm, '**$1**')
+
+  const lines = escapeHtmlText(preprocessed).split('\n')
+  const out: string[] = []
+  let i = 0
+
+  // 行内渲染：代码(先占位保护) → 链接(仅 http/https) → 粗体 → 斜体 → 还原代码
+  const inline = (text: string): string => {
+    const codes: string[] = []
+    text = text.replace(/`([^`]+)`/g, (_m, c: string) => {
+      codes.push(c)
+      return `\u0000${codes.length - 1}\u0000`
+    })
+    text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    text = text.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+    text = text.replace(/\u0000(\d+)\u0000/g, (_m, idx: string) => `<code>${codes[Number(idx)]}</code>`)
+    return text
+  }
+
+  while (i < lines.length) {
+    const line = lines[i]
+    const trimmed = line.trim()
+
+    // 代码围栏（含 ```bash 语言标注）
+    if (trimmed.startsWith('```')) {
+      const buf: string[] = []
+      i++
+      while (i < lines.length && !lines[i].trim().startsWith('```')) {
+        buf.push(lines[i])
+        i++
+      }
+      i++ // 跳过结尾围栏
+      out.push(`<pre class="ss-md-code"><code>${buf.join('\n')}</code></pre>`)
+      continue
+    }
+
+    // 标题：# → h2（弹窗主标题），## → h3（版本），### → h4（分类）
+    const h = trimmed.match(/^(#{1,3})\s+(.*)$/)
+    if (h) {
+      const level = h[1].length + 1
+      out.push(`<h${level} class="ss-md-h">${inline(h[2])}</h${level}>`)
+      i++
+      continue
+    }
+
+    // 分隔线
+    if (/^-{3,}\s*$/.test(trimmed)) {
+      out.push('<hr class="ss-md-hr"/>')
+      i++
+      continue
+    }
+
+    // 表格（连续 | 行；第二行为 |---| 分隔行）
+    if (trimmed.startsWith('|')) {
+      const rows: string[] = []
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        rows.push(lines[i].trim())
+        i++
+      }
+      const cells = rows.map(r => r.replace(/^\||\|$/g, '').split('|').map(c => c.trim()))
+      let html = '<table class="ss-md-table"><thead><tr>'
+      for (const c of cells[0]) html += `<th>${inline(c)}</th>`
+      html += '</tr></thead><tbody>'
+      for (let r = 2; r < cells.length; r++) {
+        html += '<tr>'
+        for (const c of cells[r]) html += `<td>${inline(c)}</td>`
+        html += '</tr>'
+      }
+      html += '</tbody></table>'
+      out.push(html)
+      continue
+    }
+
+    // 无序列表（连续 - 行）
+    if (/^[-*]\s+/.test(line)) {
+      const items: string[] = []
+      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^[-*]\s+/, ''))
+        i++
+      }
+      out.push(`<ul class="ss-md-ul">${items.map(it => `<li>${inline(it)}</li>`).join('')}</ul>`)
+      continue
+    }
+
+    // 空行
+    if (!trimmed) {
+      i++
+      continue
+    }
+
+    // 普通段落
+    out.push(`<p class="ss-md-p">${inline(line)}</p>`)
+    i++
+  }
+
+  return out.join('\n')
+}
+
 /** webpack DefinePlugin 在每次 build 时注入的 ISO 时间戳 */
 declare const __SFTP_PLUS_BUILD_TIME__: string
 
@@ -347,6 +489,33 @@ function normalizeAutoRefreshIntervalSec(v: unknown): number {
   const n = Number(v)
   if (!isFinite(n) || n <= 0) return 60
   return Math.max(5, Math.min(3600, Math.round(n)))
+}
+
+/**
+ * ★ 2026-11-24：断线自动重连间隔归一化（秒）。
+ *   下界 1s（再密只会把对端 sshd 打成 MaxStartups）、上界 120s（再长不如手动重连）；
+ *   非数字 / NaN / Infinity / 非正数一律回落默认 5s。
+ */
+function normalizeReconnectIntervalSec(v: unknown): number {
+  const n = Number(v)
+  if (!isFinite(n) || n <= 0) return 5
+  return Math.max(1, Math.min(120, Math.round(n)))
+}
+
+/**
+ * ★ 2026-11-24：传输失败自动重试次数归一化（0–5）。
+ *   0 = 不重试（行为同升级前）；上界 5 防止用户把「必失败」的文件无限拉长队列。
+ *   非数字 / NaN / Infinity / 负数一律回落 0。
+ */
+function normalizeTransferAutoRetryCount(v: unknown): number {
+  const n = Number(v)
+  if (!isFinite(n) || n <= 0) return 0
+  return Math.max(0, Math.min(5, Math.round(n)))
+}
+
+/** ★ 2026-11-24：带宽优先级归一化（transfer / browse / smart，未知值回落 transfer） */
+function normalizeTransferTrafficMode(v: unknown): 'transfer' | 'browse' | 'smart' {
+  return v === 'browse' || v === 'smart' ? v : 'transfer'
 }
 
 /** 合并旧开关：allowViewEditAllFiles / allowEditAllFiles / allowViewAllAsText / allowViewAllFiles */
@@ -431,7 +600,7 @@ const EXPORT_CATEGORY_FIELDS: Record<string, string[]> = {
   icons: ['iconResourceDir', 'fileTypeIcons', 'disabledIconSvgs', 'folderIconSvg'],
   // 其它（设置页「其它」分区：交互、日期格式、查看/编辑、文本编辑器）
   other: [
-    'hideAuthorInfo', 'hideNativeSFTPButton', 'defaultPathMode', 'applySettingsInstantly', 'defaultShowHidden',
+    'hideAuthorInfo', 'hideNativeSFTPButton', 'hideToolbarButton', 'defaultPathMode', 'applySettingsInstantly', 'defaultShowHidden',
     'openInNewTabByDefault', 'singleWorkspaceInstance', 'closeBookmarkPanelOnSelect',
     // ★ 2026-10-19（Deepseek-V4.1-Flash）：连接切换器唤起方式（顶栏标题 / 终端标识 / 两者）
     'connPickerTrigger',
@@ -448,6 +617,8 @@ const EXPORT_CATEGORY_FIELDS: Record<string, string[]> = {
     'autoRefreshEnabled', 'autoRefreshInterval',
     // ★ 2026-10-28（Deepseek-V4.1-Flash）：列表刷新闪烁（默认开，在「功能性」分区）
     'listRefreshFlash',
+    // ★ 2026-11-24：断线自动重连（开关 + 间隔），同在「功能性」分区
+    'autoReconnect', 'reconnectIntervalSec',
   ],
   // 传输设置（设置页「传输设置」分区：并发、通道模式、冲突摘要、默认路径）
   transfer: [
@@ -458,6 +629,10 @@ const EXPORT_CATEGORY_FIELDS: Record<string, string[]> = {
     'dragOutToSystem',
     'conflictDigestEnabled', 'conflictAutoSkipSameContent',
     'conflictDigestMaxSizeMB', 'conflictDigestAlgo', 'conflictRenameStyle',
+    // ★ 2026-11-24：失败自动重试次数 + 带宽优先级（传输优先/浏览优先/智能）
+    'transferAutoRetryCount', 'transferTrafficMode',
+    // ★ 2026-11-24（用户要求）：重启后继续排队任务
+    'transferResumeQueueOnRestart',
     'defaultUploadPath', 'defaultDownloadPath',
   ],
   // 快捷键（设置页「快捷键」分区：面板项快捷键）
@@ -1049,6 +1224,15 @@ const MACOS_BY_DARWIN: Record<number, string> = {
               <span class="ss-toggle-thumb"></span>
             </span>
           </label>
+          <!-- ★ 2026-11-30（DD1024z + claude-opus-6（底层：claude-opus-6））：issue #33 —— 隐藏 SFTP+ 自身注入的终端工具栏按钮。
+               与上面「隐藏原生 SFTP 按钮」是两回事：本项藏的是本插件的按钮，用户改用快捷键打开面板。
+               本地终端连带移除 40px 占位带（命令行回到顶行），SSH 终端只藏按钮不动宿主工具栏。 -->
+          <label class="ss-toggle-row" title="{{ i18n.t('settings.hideToolbarButtonDesc') }}">
+            <span class="ss-toggle-label">{{ i18n.t('settings.hideToolbarButton') }}</span>
+            <span class="ss-toggle-track" [class.active]="hideToolbarBtn" (click)="toggleHideToolbarBtn()">
+              <span class="ss-toggle-thumb"></span>
+            </span>
+          </label>
           <!-- ★ 2026-10-27（Deepseek-V4.1-Flash）：跨插件联动（默认关）——收到命令执行通知后
                进入「观察期轮询」刷新列表，命令产生的新文件一出现就能看到，不用手动刷新。
                持续刷新时长可配：列表仍在变化时会自动顺延，最多 4 倍且不超过 180s。 -->
@@ -1097,6 +1281,20 @@ const MACOS_BY_DARWIN: Record<number, string> = {
               <span class="ss-toggle-thumb"></span>
             </span>
           </label>
+          <!-- ★ 2026-11-24：断线自动重连（默认关）——只在意外断线时按间隔反复尝试；
+               用户主动断开 / 面板销毁 / 重连成功都会取消，不会把「我就是要断开」变成连不上也断不掉。 -->
+          <label class="ss-toggle-row" title="{{ i18n.t('settings.autoReconnectDesc') }}">
+            <span class="ss-toggle-label">{{ i18n.t('settings.autoReconnect') }}</span>
+            <span class="ss-toggle-track" [class.active]="autoReconnect" (click)="toggleAutoReconnect()">
+              <span class="ss-toggle-thumb"></span>
+            </span>
+          </label>
+          <div class="ss-toggle-row ss-concurrency-row ss-toggle-sub" *ngIf="autoReconnect"
+            title="{{ i18n.t('settings.autoReconnectDesc') }}">
+            <span class="ss-toggle-label">{{ i18n.t('settings.reconnectInterval') }}</span>
+            <input class="ss-concurrency-input" type="number" min="1" max="120" step="1"
+              [(ngModel)]="reconnectIntervalSec" (change)="saveReconnectInterval()" />
+          </div>
 
           <div class="ss-sub-label" style="margin-top:16px;">{{ i18n.t('settings.interaction') }}</div>
           <label class="ss-toggle-row">
@@ -1302,6 +1500,39 @@ const MACOS_BY_DARWIN: Record<number, string> = {
           <option value="sftpOnly" title="{{ i18n.t('settings.channelMode.sftpOnlyDesc') }}">{{ i18n.t('settings.channelMode.sftpOnly') }}</option>
           </select>
           </div>
+          <!-- ★ 2026-11-24：传输失败自动重试（0–5 次）——只对单文件生效；0 = 不重试（行为同升级前） -->
+          <div class="ss-toggle-row ss-concurrency-row" title="{{ i18n.t('settings.transferAutoRetryDesc') }}">
+          <span class="ss-toggle-label">{{ i18n.t('settings.transferAutoRetry') }}</span>
+          <input class="ss-concurrency-input" type="number" min="0" max="5" step="1"
+          [(ngModel)]="transferAutoRetryCount" (change)="saveTransferAutoRetryCount()" />
+          </div>
+          <!-- ★ 2026-11-24（用户要求「重启后继续传输任务」）：只恢复「还没开始传」的排队条目，
+               已经开始传的不自动续传（仍记为「中断」），避免半截文件语义不明 -->
+          <label class="ss-toggle-row" title="{{ i18n.t('settings.resumeQueueOnRestartDesc') }}">
+          <span class="ss-toggle-label">{{ i18n.t('settings.resumeQueueOnRestart') }}</span>
+          <span class="ss-toggle-track" [class.active]="transferResumeQueueOnRestart" (click)="toggleTransferResumeQueueOnRestart()">
+          <span class="ss-toggle-thumb"></span>
+          </span>
+          </label>
+          <!-- ★ 2026-11-24：带宽优先级——传输与浏览共用一条 SFTP 通道，
+               传输占满时目录浏览会变卡；这里让用户决定把链路让给谁（默认传输优先 = 不节流） -->
+          <div class="ss-toggle-row" title="{{ i18n.t('settings.trafficModeDesc') }}">
+          <span class="ss-toggle-label">{{ i18n.t('settings.trafficMode') }}</span>
+          <div class="ss-segmented ss-traffic-seg">
+          <button type="button" class="ss-segment"
+          [class.active]="transferTrafficMode === 'transfer'"
+          [title]="i18n.t('settings.trafficModeDesc.transfer')"
+          (click)="setTransferTrafficMode('transfer')">{{ i18n.t('settings.trafficMode.transfer') }}</button>
+          <button type="button" class="ss-segment"
+          [class.active]="transferTrafficMode === 'browse'"
+          [title]="i18n.t('settings.trafficModeDesc.browse')"
+          (click)="setTransferTrafficMode('browse')">{{ i18n.t('settings.trafficMode.browse') }}</button>
+          <button type="button" class="ss-segment"
+          [class.active]="transferTrafficMode === 'smart'"
+          [title]="i18n.t('settings.trafficModeDesc.smart')"
+          (click)="setTransferTrafficMode('smart')">{{ i18n.t('settings.trafficMode.smart') }}</button>
+          </div>
+          </div>
           <!-- ★ 2026-09-07 issue #15：冲突时计算内容摘要，识别「mtime 变了但内容没变」 -->
           <label class="ss-toggle-row" title="{{ i18n.t('settings.conflictDigestDesc') }}">
           <span class="ss-toggle-label">{{ i18n.t('settings.conflictDigest') }}</span>
@@ -1358,6 +1589,32 @@ const MACOS_BY_DARWIN: Record<number, string> = {
           <span class="ss-toggle-thumb"></span>
           </span>
           </label>
+          <!-- ★ 2026-11-23：传输进度显示偏好 -->
+          <div class="ss-sub-head" style="margin-top:16px;">{{ i18n.t('settings.transferProgressDisplay') || '传输进度显示' }}</div>
+          
+          <div class="ss-toggle-row ss-pathmode-row"
+            title="{{ i18n.t('settings.showTransferProgressBarHint') || '是否在底部显示“传输中”面板（开启后与传统体验一致）' }}">
+            <span class="ss-toggle-label">{{ i18n.t('settings.showTransferProgressBar') || '显示底部传输进度面板' }}</span>
+            <div class="ss-toggle-track" [class.active]="showTransferProgressBar" (click)="onShowTransferProgressBarChange(!showTransferProgressBar)">
+              <div class="ss-toggle-thumb"></div>
+            </div>
+          </div>
+          
+          <div class="ss-toggle-row ss-pathmode-row"
+            title="{{ i18n.t('settings.transferLogButtonIndicatorHint') || '传输记录按钮在有任务时呼吸灯闪烁，完成后绿色高亮' }}">
+            <span class="ss-toggle-label">{{ i18n.t('settings.transferLogButtonIndicator') || '传输记录按钮状态指示' }}</span>
+            <div class="ss-toggle-track" [class.active]="transferLogButtonIndicator" (click)="onTransferLogButtonIndicatorChange(!transferLogButtonIndicator)">
+              <div class="ss-toggle-thumb"></div>
+            </div>
+          </div>
+          
+          <div class="ss-toggle-row ss-pathmode-row"
+            title="{{ i18n.t('settings.autoOpenLogOnCompleteHint') || '传输任务完成后自动打开传输记录面板' }}">
+            <span class="ss-toggle-label">{{ i18n.t('settings.autoOpenLogOnComplete') || '传输完成后打开传输记录' }}</span>
+            <div class="ss-toggle-track" [class.active]="autoOpenLogOnComplete" (click)="onAutoOpenLogOnCompleteChange(!autoOpenLogOnComplete)">
+              <div class="ss-toggle-thumb"></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1478,7 +1735,17 @@ const MACOS_BY_DARWIN: Record<number, string> = {
 
       <!-- 关于 -->
       <div class="ss-section">
-        <label class="ss-label">{{ i18n.t('settings.about') }}</label>
+        <label class="ss-label ss-about-header">
+          {{ i18n.t('settings.about') }}
+          <!-- ★ 2026-11-23：信息图标按钮（SVG），点击在 Tabby 内弹窗显示本地 CHANGELOG.md -->
+          <span class="ss-about-info-btn" (click)="openChangelogDialog()" [title]="i18n.t('settings.changelog')">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="8" cy="8" r="6"/>
+              <path d="M8 7v4"/>
+              <circle cx="8" cy="5" r="0.5" fill="currentColor"/>
+            </svg>
+          </span>
+        </label>
         <div class="ss-about-row">
           <!-- ★ 2026-10-27：版本号做成可点击入口（hover 提亮 + 下划线），点击打开当前版本的 GitHub Release -->
           <span class="ss-about-item ss-about-click" (click)="openVersionRelease()"
@@ -1678,6 +1945,27 @@ const MACOS_BY_DARWIN: Record<number, string> = {
         </div>
       </div>
 
+      <!-- ★ 2026-11-23：更新日志弹窗，显示本地 CHANGELOG.md 内容 -->
+      <div class="ss-overlay" *ngIf="showChangelogDialog" (click)="closeChangelogDialog()"
+        [style.background]="isDarkMode ? 'rgba(0,0,0,0.5)' : 'rgba(128,128,128,0.2)'">
+        <div class="ss-edit-modal ss-changelog-modal" [class.ss-dark]="isDarkMode" [class.ss-light]="!isDarkMode" (click)="$event.stopPropagation()">
+          <!-- ★ 2026-11-25（Hy4 flash）：标题行右上角补 × 关闭按钮 —— 原来只有右下角一个
+               「关闭」，弹窗高（80vh）时要点到最底下才能关，很别扭。× 用现成 app.close 文案，
+               零新增 i18n；点击只关本弹窗，不冒泡到 overlay（否则会重复触发关闭）。 -->
+          <div class="ss-edit-title ss-changelog-title">
+            <span>📜 {{ i18n.t('settings.changelog') }}</span>
+            <button type="button" class="ss-changelog-close" (click)="closeChangelogDialog()"
+                    [title]="i18n.t('app.close')" aria-label="Close">×</button>
+          </div>
+          <div class="ss-edit-field ss-changelog-content">
+            <div class="ss-changelog-md" [innerHTML]="changelogContent"></div>
+          </div>
+          <div class="ss-edit-footer">
+            <button class="ss-btn" (click)="closeChangelogDialog()">{{ i18n.t('app.close') }}</button>
+          </div>
+        </div>
+      </div>
+
     </div>
   `,
   styles: [`
@@ -1816,6 +2104,9 @@ const MACOS_BY_DARWIN: Record<number, string> = {
       width:34px; padding:5px 0; text-align:center;
       font-family:monospace; font-size:13px;
     }
+    /* ★ 2026-11-24：带宽优先级三档——文案比光标形状长，禁止换行并收敛内距 */
+    .ss-traffic-seg { flex: 0 0 auto; }
+    .ss-traffic-seg .ss-segment { white-space: nowrap; padding: 5px 10px; }
     .ss-datefmt-row { gap: 12px; cursor: default; }
     .ss-datefmt-field {
       position: relative; display: inline-flex; align-items: center;
@@ -2224,6 +2515,16 @@ const MACOS_BY_DARWIN: Record<number, string> = {
     }
     /* 官方 npm 方形 Logo 使用 14px 显示，与其他源码图标保持协调 */
     .ss-about-link .ss-about-icon { width:14px; height:14px; }
+    /* ★ 2026-11-23：关于标题右侧的信息图标按钮 */
+    .ss-about-header { display:flex; align-items:center; gap:8px; } /* ★ 改用 gap 而非 space-between，让图标靠近标题 */
+    .ss-about-info-btn {
+      display:inline-flex; align-items:center; justify-content:center;
+      width:20px; height:20px; border-radius:50%;
+      background:rgba(128,128,128,0.1); cursor:pointer;
+      font-size:13px; line-height:1; transition:background .15s;
+    }
+    .ss-about-info-btn:hover { background:rgba(128,128,128,0.25); }
+    .ss-about-info-btn svg { width:14px; height:14px; }
 
     /* 确认弹窗 - 统一使用 ss-edit-* 类名（与 QC+ 同步） */
     .ss-overlay {
@@ -2258,6 +2559,65 @@ const MACOS_BY_DARWIN: Record<number, string> = {
     }
     .ss-edit-input:focus { border-color:var(--primary-color,#3b82f6); }
     .ss-edit-footer { display:flex; gap:8px; justify-content:flex-end; margin-top:10px; }
+
+    /* ★ 2026-11-23：更新日志弹窗样式（Markdown 渲染结果） */
+    .ss-changelog-modal {
+      max-width:700px; width:90%; max-height:80vh;
+      display:flex; flex-direction:column;
+    }
+    /* ★ 2026-11-25（Hy4 flash）：标题行改成 flex，× 固定右上角（不随内容滚动） */
+    .ss-changelog-title {
+      display:flex; align-items:center; justify-content:space-between;
+      gap:12px; flex-shrink:0;
+    }
+    .ss-changelog-close {
+      width:28px; height:28px; padding:0; flex-shrink:0;
+      display:inline-flex; align-items:center; justify-content:center;
+      font-size:20px; line-height:1; cursor:pointer;
+      color:inherit; opacity:.65;
+      border:1px solid transparent; border-radius:5px; background:transparent;
+    }
+    .ss-changelog-close:hover {
+      opacity:1; color:#f44336; background:rgba(244,67,54,0.1);
+      border-color:rgba(244,67,54,0.25);
+    }
+    .ss-changelog-content {
+      flex:1; overflow-y:auto; overscroll-behavior:contain;
+      padding-right:4px; margin-bottom:0;
+    }
+    .ss-changelog-md {
+      font-size:13px; line-height:1.65; color:inherit; margin:0;
+      word-break:break-word;
+    }
+    .ss-changelog-md .ss-md-h { margin:18px 0 8px; font-weight:600; line-height:1.35; }
+    .ss-changelog-md h2.ss-md-h { font-size:17px; }
+    .ss-changelog-md h3.ss-md-h { font-size:15px; }
+    .ss-changelog-md h4.ss-md-h { font-size:13.5px; opacity:.92; }
+    .ss-changelog-md .ss-md-p { margin:6px 0; }
+    .ss-changelog-md .ss-md-ul { margin:6px 0; padding-left:20px; }
+    .ss-changelog-md li { margin:4px 0; }
+    .ss-changelog-md .ss-md-hr {
+      border:none; border-top:1px solid rgba(128,128,128,.25); margin:16px 0;
+    }
+    .ss-changelog-md code {
+      font-family:'Consolas','Monaco','Courier New',monospace; font-size:.92em;
+      background:rgba(128,128,128,.15); padding:1px 5px; border-radius:4px;
+    }
+    .ss-changelog-md .ss-md-code {
+      background:rgba(0,0,0,.18); border:1px solid rgba(128,128,128,.2);
+      border-radius:6px; padding:10px 12px; overflow-x:auto;
+      font-family:'Consolas','Monaco','Courier New',monospace; font-size:12px;
+    }
+    .ss-changelog-md .ss-md-code code { background:transparent; padding:0; }
+    .ss-changelog-md .ss-md-table {
+      border-collapse:collapse; width:100%; margin:8px 0; font-size:12.5px;
+    }
+    .ss-changelog-md .ss-md-table th,
+    .ss-changelog-md .ss-md-table td {
+      border:1px solid rgba(128,128,128,.25); padding:5px 8px; text-align:left;
+    }
+    .ss-changelog-md .ss-md-table th { background:rgba(128,128,128,.12); }
+    .ss-changelog-md a { color:var(--primary-color,#3b82f6); }
 
     /* 布局卡片选择器 */
     .ss-layout-row { display:flex; gap:8px; flex-wrap:wrap; }
@@ -2600,6 +2960,16 @@ export class SftpSettingsTabComponent implements OnDestroy {
    */
   panelOpacity = 1
 
+  /**
+   * ★ 2026-11-23：传输进度显示偏好（默认打开底部面板，保持传统体验）。
+   *   · showTransferProgressBar: 是否显示底部"传输中"面板（老用户习惯）
+   *   · transferLogButtonIndicator: 传输记录按钮是否有状态指示（呼吸灯/高亮）
+   *   · autoOpenLogOnComplete: 任务完成后是否自动打开传输记录面板
+   */
+  showTransferProgressBar = true // 默认显示底部面板
+  transferLogButtonIndicator = true // 默认开启按钮指示
+  autoOpenLogOnComplete = false // 默认不自动打开
+
   /** 面板布局 */
   layoutMode: string = 'auto'
   /** 面板界面字号（px），默认 13，范围 11–18 */
@@ -2616,6 +2986,9 @@ export class SftpSettingsTabComponent implements OnDestroy {
 
   /** 隐藏原生 SFTP 按钮 */
   hideNativeBtn = load('hideNativeBtn', false)
+
+  /** 隐藏 SFTP+ 自身注入的终端工具栏按钮（issue #33；关闭后仍可用快捷键打开面板） */
+  hideToolbarBtn = load('hideToolbarButton', false)
 
   /** 默认路径模式（off/remember/sync）：对未在面板上单独切换过的连接生效 */
   defaultPathMode: PathFollowMode = load('defaultPathMode', 'off') as PathFollowMode
@@ -2713,6 +3086,33 @@ export class SftpSettingsTabComponent implements OnDestroy {
   downloadConcurrency = 3
   /** ★ 2026-09-28：传输通道模式（smart/sftpOnly/tarOnly/preferSftp/preferTar） */
   transferChannelMode = 'smart'
+  /**
+   * ★ 2026-11-24：传输失败自动重试次数（0–5，默认 0 = 不重试）。
+   *   只对单文件传输生效：失败后延时 1.2s 从头/从已写偏移续传，用完次数仍失败才写失败终态。
+   *   初值取自 localStorage，真正的配置值在 `_readFromConfig` 里回读。
+   */
+  transferAutoRetryCount = 0
+  /**
+   * ★ 2026-11-24：带宽优先级（transfer 传输优先 / browse 浏览优先 / smart 智能）。
+   *   传输与 SFTP 浏览共用同一条 SSH/SFTP 会话，browse/smart 会给传输分块加节流，
+   *   把链路让给目录浏览；smart 仅在最近 3s 有浏览请求时让路。缺省 transfer（零节流，行为同升级前）。
+   */
+  transferTrafficMode = 'transfer'
+  /**
+   * ★ 2026-11-24（用户原话：「重启后继续传输任务」）：重启 Tabby 后把仍在排队的传输重新入队。
+   *   开：面板连接成功后，把上次还没开始传（仍在排队）的上传/下载任务重新入队；
+   *      已经开始传的条目不会被续传（仍按现状记为「中断」）。
+   *   ⛔ 默认 **关**：重启后自动发起真实传输会写到对端，新增能力不能默默开启。
+   */
+  transferResumeQueueOnRestart = load<boolean>('transferResumeQueueOnRestart', false) === true
+  /**
+   * ★ 2026-11-24：断线自动重连（默认 **关**）。
+   *   只在「意外断线」时按间隔反复尝试；用户主动断开 / 面板销毁 / 重连成功都会取消。
+   *   与 autoRefresh 同一个理由：自动重连会持续消耗对端资源，升级不能替用户默默打开。
+   */
+  autoReconnect = load<boolean>('autoReconnect', false) === true
+  /** 断线自动重连间隔（秒，1–120，默认 5） */
+  reconnectIntervalSec = normalizeReconnectIntervalSec(load<number>('reconnectIntervalSec', 5))
   /** ★ 2026-09-07 issue #15：冲突内容摘要相关设置 */
   conflictDigestEnabled = true
   conflictAutoSkipSameContent = true
@@ -2780,6 +3180,9 @@ export class SftpSettingsTabComponent implements OnDestroy {
   hideAuthorInfo = false
   /** 隐藏作者信息确认弹窗是否显示 */
   showHideAuthorConfirm = false
+  /** ★ 2026-11-23：更新日志弹窗状态 */
+  showChangelogDialog = false
+  changelogContent = ''
   paneCustomOrder: Array<'label' | 'path' | 'back' | 'forward' | 'up' | 'refresh' | 'home' | 'filter' | 'bookmark' | 'hidden'> = ['label', 'back', 'forward', 'up', 'refresh', 'home', 'path', 'hidden', 'filter', 'bookmark']
   /** 被隐藏的工具栏项（设置页定制工具栏中取消勾选的项） */
   paneHiddenItems: string[] = []
@@ -3486,6 +3889,10 @@ export class SftpSettingsTabComponent implements OnDestroy {
       if (cfg.colorBorder !== undefined) this.themeBorder = cfg.colorBorder as string
       // ★ 2026-10-19（Deepseek-V4.1-Flash）：面板透明度（钳制 0.5–1，历史缺失值按 1）
       if (Number.isFinite(Number(cfg.panelOpacity))) this.panelOpacity = Math.min(1, Math.max(0.5, Number(cfg.panelOpacity)))
+      // ★ 2026-11-23：传输进度显示偏好
+      if (cfg.showTransferProgressBar !== undefined) this.showTransferProgressBar = cfg.showTransferProgressBar as boolean
+      if (cfg.transferLogButtonIndicator !== undefined) this.transferLogButtonIndicator = cfg.transferLogButtonIndicator as boolean
+      if (cfg.autoOpenLogOnComplete !== undefined) this.autoOpenLogOnComplete = cfg.autoOpenLogOnComplete as boolean
       if (cfg.tableColBorders !== undefined) this.showColBorders = cfg.tableColBorders as boolean
       if (cfg.tableZebra !== undefined) this.showZebra = cfg.tableZebra as boolean
       if (cfg.tableFullRowSelection !== undefined) this.fullRowSelection = cfg.tableFullRowSelection !== false
@@ -3493,6 +3900,7 @@ export class SftpSettingsTabComponent implements OnDestroy {
         this.headerBottomBorder = typeof cfg.tableHeaderBorder === 'boolean' ? cfg.tableHeaderBorder : null
       }
       if (cfg.hideNativeSFTPButton !== undefined) this.hideNativeBtn = cfg.hideNativeSFTPButton as boolean
+      if (cfg.hideToolbarButton !== undefined) this.hideToolbarBtn = cfg.hideToolbarButton as boolean
       // ★ 2026-10-22（Deepseek-V4.1-Flash）：第四档 mirror（同步路径）也要能回读
       if (cfg.defaultPathMode === 'off' || cfg.defaultPathMode === 'remember'
         || cfg.defaultPathMode === 'sync' || cfg.defaultPathMode === 'mirror') this.defaultPathMode = cfg.defaultPathMode
@@ -3560,6 +3968,16 @@ export class SftpSettingsTabComponent implements OnDestroy {
         cfg.autoRefreshInterval !== undefined ? cfg.autoRefreshInterval : 60)
       // ★ 2026-10-28（Deepseek-V4.1-Flash）：列表刷新闪烁（缺键按「开」；老配置无此键 ⇒ 保留原有反馈）
       this.listRefreshFlash = cfg.listRefreshFlash !== false
+      // ★ 2026-11-24：断线自动重连（缺键按「关」——自动重连会持续请求对端，不能替用户默默打开）
+      this.autoReconnect = cfg.autoReconnect === true
+      this.reconnectIntervalSec = normalizeReconnectIntervalSec(
+        cfg.reconnectIntervalSec !== undefined ? cfg.reconnectIntervalSec : 5)
+      // ★ 2026-11-24：传输失败自动重试次数（缺键按 0 = 不重试）+ 带宽优先级（缺键按传输优先）
+      this.transferAutoRetryCount = normalizeTransferAutoRetryCount(
+        cfg.transferAutoRetryCount !== undefined ? cfg.transferAutoRetryCount : 0)
+      this.transferTrafficMode = normalizeTransferTrafficMode(cfg.transferTrafficMode)
+      // ★ 2026-11-24（用户要求）：重启后继续排队任务（缺键按「关」= 与升级前行为一致）
+      this.transferResumeQueueOnRestart = cfg.transferResumeQueueOnRestart === true
       if (typeof cfg.defaultUploadPath === 'string') this.defaultUploadPath = cfg.defaultUploadPath
       if (typeof cfg.defaultDownloadPath === 'string') this.defaultDownloadPath = cfg.defaultDownloadPath
       if (typeof cfg.iconResourceDir === 'string') this.iconResourceDir = cfg.iconResourceDir
@@ -3715,6 +4133,7 @@ export class SftpSettingsTabComponent implements OnDestroy {
       target.tableFullRowSelection = this.fullRowSelection
       target.tableHeaderBorder = this.headerBottomBorder
       target.hideNativeSFTPButton = this.hideNativeBtn
+      target.hideToolbarButton = this.hideToolbarBtn
       target.defaultPathMode = this.defaultPathMode
       target.applySettingsInstantly = this.applySettingsInstantly
       target.defaultShowHidden = this.defaultShowHidden
@@ -3751,6 +4170,13 @@ export class SftpSettingsTabComponent implements OnDestroy {
       target.autoRefreshInterval = normalizeAutoRefreshIntervalSec(this.autoRefreshInterval)
       // ★ 2026-10-28（Deepseek-V4.1-Flash）：列表刷新闪烁（标量叶子）
       target.listRefreshFlash = this.listRefreshFlash
+      // ★ 2026-11-24：断线自动重连（开关 + 间隔）+ 传输重试/带宽优先级（均标量叶子）
+      target.autoReconnect = this.autoReconnect
+      target.reconnectIntervalSec = normalizeReconnectIntervalSec(this.reconnectIntervalSec)
+      target.transferAutoRetryCount = normalizeTransferAutoRetryCount(this.transferAutoRetryCount)
+      target.transferTrafficMode = normalizeTransferTrafficMode(this.transferTrafficMode)
+      // ★ 2026-11-24（用户要求）：重启后继续排队任务（标量叶子）
+      target.transferResumeQueueOnRestart = this.transferResumeQueueOnRestart
       target.defaultUploadPath = this.defaultUploadPath
       target.defaultDownloadPath = this.defaultDownloadPath
       target.iconResourceDir = this.iconResourceDir
@@ -3960,6 +4386,15 @@ export class SftpSettingsTabComponent implements OnDestroy {
   toggleHideNativeBtn(): void {
     this.hideNativeBtn = !this.hideNativeBtn
     try { localStorage.setItem('sftp-plus-settings.hideNativeBtn', JSON.stringify(this.hideNativeBtn)) } catch {}
+    this._saveToConfig()
+    this.notifyPanels()
+  }
+
+  /** 切换隐藏 SFTP+ 工具栏按钮（issue #33；notifyPanels 会广播 sftp-plus-settings-changed，
+   *  终端装饰器据此即时隐藏/恢复按钮与本地终端占位带，无需重启 Tabby） */
+  toggleHideToolbarBtn(): void {
+    this.hideToolbarBtn = !this.hideToolbarBtn
+    try { localStorage.setItem('sftp-plus-settings.hideToolbarButton', JSON.stringify(this.hideToolbarBtn)) } catch {}
     this._saveToConfig()
     this.notifyPanels()
   }
@@ -4924,6 +5359,48 @@ export class SftpSettingsTabComponent implements OnDestroy {
   }
 
   /**
+   * ★ 2026-11-24：开关「断线自动重连」。
+   * 与 toggleAutoRefresh 同款（改内存值 + 落盘 + 广播）；面板侧在 `_readBehaviorConfig`
+   * 里重读开关，已开着的面板无需重开就能生效。
+   */
+  toggleAutoReconnect(): void {
+    this.autoReconnect = !this.autoReconnect
+    this._saveToConfig()
+    this.notifyPanels()
+  }
+
+  /** 断线自动重连间隔改动后落盘：先夹到 1–120 秒（下界防把对端 sshd 打成 MaxStartups） */
+  saveReconnectInterval(): void {
+    this.reconnectIntervalSec = normalizeReconnectIntervalSec(this.reconnectIntervalSec)
+    this._saveToConfig()
+    this.notifyPanels()
+  }
+
+  /** 传输失败自动重试次数（0–5，0 = 不重试；input change 触发） */
+  saveTransferAutoRetryCount(): void {
+    this.transferAutoRetryCount = normalizeTransferAutoRetryCount(this.transferAutoRetryCount)
+    this._saveToConfig()
+    this.notifyPanels()
+  }
+
+  /**
+   * ★ 2026-11-24（用户要求「重启后继续传输任务」）：开关「重启后继续排队任务」。
+   *   面板侧在 `_readBehaviorConfig` 重读；开关关闭时面板会在下一次入队/出队时清掉已存清单。
+   */
+  toggleTransferResumeQueueOnRestart(): void {
+    this.transferResumeQueueOnRestart = !this.transferResumeQueueOnRestart
+    this._saveToConfig()
+    this.notifyPanels()
+  }
+
+  /** ★ 2026-11-24：切换带宽优先级（传输优先 / 浏览优先 / 智能）——点击即生效 */
+  setTransferTrafficMode(mode: 'transfer' | 'browse' | 'smart'): void {
+    this.transferTrafficMode = normalizeTransferTrafficMode(mode)
+    this._saveToConfig()
+    this.notifyPanels()
+  }
+
+  /**
    * QuickCmd+ 的安装状态：enabled / disabled / missing / unknown
    * 数据来源：宿主 BootstrapData.installedPlugins（宿主启动时给的清单，插件页也是读它）
    *   + config.store.pluginBlacklist（宿主自带的停用清单）；本窗口真收到过联动请求则直接算 enabled。
@@ -4999,6 +5476,36 @@ export class SftpSettingsTabComponent implements OnDestroy {
   }
 
   cancelHideAuthor(): void { this.showHideAuthorConfirm = false }
+
+  /**
+   * ★ 2026-11-23：打开更新日志弹窗（在 Tabby 窗口内显示本地 CHANGELOG.md）
+   * 功能描述：点击关于标题右侧的 ℹ️ 按钮，展示构建期内联的 CHANGELOG.md 内容。
+   *          内容已随 bundle 一同分发，无需运行时读文件（历史实现按 __dirname 推算路径，
+   *          在 webpack 单文件打包下三种安装形态全部失配，永远落到「找不到文件」分支）。
+   * @创建人：DD1024z + Deepseek-V4.1-Flash
+   * @创建时间：2026-11-23
+   * @修改时间：2026-11-23 — 改为构建期内联（webpack asset/source），修复更新日志无法加载
+   */
+  openChangelogDialog(): void {
+    try {
+      // 构建期内联，恒可用；空内容兜底提示（正常构建不可能为空）
+      if (changelogMd) {
+        this.changelogContent = renderChangelogMarkdown(changelogMd)
+      } else {
+        this.changelogContent = this.i18n.t('settings.changelogNotFound') || 'CHANGELOG.md not found.'
+      }
+      this.showChangelogDialog = true
+    } catch (e) {
+      console.error('[SFTP+] Failed to load CHANGELOG.md:', e)
+      this.changelogContent = `Error loading CHANGELOG.md: ${e}`
+      this.showChangelogDialog = true
+    }
+  }
+
+  closeChangelogDialog(): void {
+    this.showChangelogDialog = false
+    this.changelogContent = ''
+  }
 
   /** 清空按钮：恢复为默认时间格式并立即保存生效 */
   resetDateFormat(): void {
@@ -5401,6 +5908,23 @@ export class SftpSettingsTabComponent implements OnDestroy {
     void this._saveToConfig().then(() => this.notifyPanels())
   }
 
+  // ========== ★ 2026-11-23：传输进度显示偏好处理 ==========
+
+  onShowTransferProgressBarChange(v: boolean): void {
+    this.showTransferProgressBar = v
+    void this._saveToConfig().then(() => this.notifyPanels())
+  }
+
+  onTransferLogButtonIndicatorChange(v: boolean): void {
+    this.transferLogButtonIndicator = v
+    void this._saveToConfig().then(() => this.notifyPanels())
+  }
+
+  onAutoOpenLogOnCompleteChange(v: boolean): void {
+    this.autoOpenLogOnComplete = v
+    void this._saveToConfig().then(() => this.notifyPanels())
+  }
+
   onTopBarDragStart(a: TopBarItemId, event: DragEvent): void {
     this.draggingTopBarItem = a
     if (event.dataTransfer) {
@@ -5485,6 +6009,10 @@ export class SftpSettingsTabComponent implements OnDestroy {
           data.colorBorder = cfg.colorBorder ?? ''
           // ★ 2026-10-19（Deepseek-V4.1-Flash）：面板透明度（导出时同样钳制到 0.5–1）
           data.panelOpacity = Math.min(1, Math.max(0.5, Number(cfg.panelOpacity) || 1))
+          // ★ 2026-11-23：传输进度显示偏好
+          data.showTransferProgressBar = cfg.showTransferProgressBar ?? false
+          data.transferLogButtonIndicator = cfg.transferLogButtonIndicator ?? true
+          data.autoOpenLogOnComplete = cfg.autoOpenLogOnComplete ?? false
           // ★ 2026-10-09 审计根治：兜底值原先是 `?? true`，而 defaultSftpPlusConfig() 里
           //   两者默认都是 **false**、读侧 loadTableSetting(..., false) 也按 false 兜底。
           //   ⇒ 从未改过表格样式的用户导出时 store 里无该键 → 备份里写成 true
@@ -5495,6 +6023,7 @@ export class SftpSettingsTabComponent implements OnDestroy {
           data.tableFullRowSelection = cfg.tableFullRowSelection !== false
           data.tableHeaderBorder = typeof cfg.tableHeaderBorder === 'boolean' ? cfg.tableHeaderBorder : null
           data.hideNativeSFTPButton = cfg.hideNativeSFTPButton ?? false
+          data.hideToolbarButton = cfg.hideToolbarButton ?? false
           data.defaultPathMode = cfg.defaultPathMode ?? 'off'
           data.applySettingsInstantly = cfg.applySettingsInstantly !== false
           data.defaultShowHidden = cfg.defaultShowHidden ?? false
@@ -5532,6 +6061,13 @@ export class SftpSettingsTabComponent implements OnDestroy {
           data.autoRefreshEnabled = cfg.autoRefreshEnabled === true
           data.autoRefreshInterval = normalizeAutoRefreshIntervalSec((cfg as any).autoRefreshInterval)
           data.listRefreshFlash = cfg.listRefreshFlash !== false
+          // ★ 2026-11-24：断线自动重连 + 传输重试/带宽优先级（缺键导出成默认值，与读侧同口径）
+          data.autoReconnect = cfg.autoReconnect === true
+          data.reconnectIntervalSec = normalizeReconnectIntervalSec((cfg as any).reconnectIntervalSec)
+          data.transferAutoRetryCount = normalizeTransferAutoRetryCount((cfg as any).transferAutoRetryCount)
+          data.transferTrafficMode = normalizeTransferTrafficMode((cfg as any).transferTrafficMode)
+          // ★ 2026-11-24（用户要求）：重启后继续排队任务（缺键导出成 false，与读侧同口径）
+          data.transferResumeQueueOnRestart = cfg.transferResumeQueueOnRestart === true
           data.defaultUploadPath = cfg.defaultUploadPath ?? ''
           data.defaultDownloadPath = cfg.defaultDownloadPath ?? ''
           data.iconResourceDir = cfg.iconResourceDir ?? ''
@@ -5591,11 +6127,16 @@ export class SftpSettingsTabComponent implements OnDestroy {
     data.colorBorder = load('borderColor', '')
     // ★ 2026-10-19（Deepseek-V4.1-Flash）：localStorage 兜底分支也要采集，否则 config 不可用时导出丢字段
     data.panelOpacity = Math.min(1, Math.max(0.5, Number(load('panelOpacity', 1)) || 1))
+    // ★ 2026-11-23：传输进度显示偏好
+    data.showTransferProgressBar = load('showTransferProgressBar', false)
+    data.transferLogButtonIndicator = load('transferLogButtonIndicator', true)
+    data.autoOpenLogOnComplete = load('autoOpenLogOnComplete', false)
     data.tableColBorders = loadTableSetting('colBorders', false)
     data.tableZebra = loadTableSetting('zebra', true)
     data.tableFullRowSelection = loadTableSetting('fullRowSelection', true)
     data.tableHeaderBorder = loadTableSettingTri('headerBottomBorder')
     data.hideNativeSFTPButton = load('hideNativeBtn', false)
+    data.hideToolbarButton = load('hideToolbarButton', false)
     data.defaultPathMode = load('defaultPathMode', 'off')
     data.applySettingsInstantly = (load('applySettingsInstantly', true) as boolean) !== false
     data.defaultShowHidden = load('defaultShowHidden', false)
@@ -5624,6 +6165,12 @@ export class SftpSettingsTabComponent implements OnDestroy {
     data.autoRefreshEnabled = load<boolean>('autoRefreshEnabled', false) === true
     data.autoRefreshInterval = normalizeAutoRefreshIntervalSec(load<number>('autoRefreshInterval', 60))
     data.listRefreshFlash = load<boolean>('listRefreshFlash', true) === true
+    // ★ 2026-11-24：兜底分支同样采集断线重连 + 传输重试/带宽优先级
+    data.autoReconnect = load<boolean>('autoReconnect', false) === true
+    data.reconnectIntervalSec = normalizeReconnectIntervalSec(load<number>('reconnectIntervalSec', 5))
+    data.transferAutoRetryCount = normalizeTransferAutoRetryCount(load<number>('transferAutoRetryCount', 0))
+    data.transferTrafficMode = normalizeTransferTrafficMode(load('transferTrafficMode', 'transfer'))
+    data.transferResumeQueueOnRestart = load<boolean>('transferResumeQueueOnRestart', false) === true
     data.transferUploadConcurrency = 3
     data.transferDownloadConcurrency = 3
     data.hideAuthorInfo = false
@@ -5816,6 +6363,7 @@ export class SftpSettingsTabComponent implements OnDestroy {
             target.tableHeaderBorder = typeof data.tableHeaderBorder === 'boolean' ? data.tableHeaderBorder : null
           }
           if (data.hideNativeSFTPButton !== undefined) target.hideNativeSFTPButton = data.hideNativeSFTPButton
+          if (data.hideToolbarButton !== undefined) target.hideToolbarButton = data.hideToolbarButton
           if (data.defaultPathMode !== undefined) {
             // ★ 2026-10-30 P3 修复（SF-30）：白名单补 'mirror'。
             //   读侧（3394）与 UI 都是四档（off/remember/sync/mirror），导入侧却只认三档 ⇒
@@ -5923,6 +6471,28 @@ export class SftpSettingsTabComponent implements OnDestroy {
           if (data.listRefreshFlash !== undefined) {
             this.listRefreshFlash = data.listRefreshFlash !== false
             target.listRefreshFlash = this.listRefreshFlash
+          }
+          // ★ 2026-11-24：断线重连 + 传输重试/带宽优先级（外部 JSON 不可信 ⇒ 严格判型/白名单 + 夹界）
+          if (data.autoReconnect !== undefined) {
+            this.autoReconnect = data.autoReconnect === true
+            target.autoReconnect = this.autoReconnect
+          }
+          if (data.reconnectIntervalSec !== undefined) {
+            this.reconnectIntervalSec = normalizeReconnectIntervalSec(data.reconnectIntervalSec)
+            target.reconnectIntervalSec = this.reconnectIntervalSec
+          }
+          if (data.transferAutoRetryCount !== undefined) {
+            this.transferAutoRetryCount = normalizeTransferAutoRetryCount(data.transferAutoRetryCount)
+            target.transferAutoRetryCount = this.transferAutoRetryCount
+          }
+          if (data.transferTrafficMode !== undefined) {
+            this.transferTrafficMode = normalizeTransferTrafficMode(data.transferTrafficMode)
+            target.transferTrafficMode = this.transferTrafficMode
+          }
+          // ★ 2026-11-24（用户要求）：重启后继续排队任务（外部 JSON 不可信 ⇒ 严格判布尔）
+          if (data.transferResumeQueueOnRestart !== undefined) {
+            this.transferResumeQueueOnRestart = data.transferResumeQueueOnRestart === true
+            target.transferResumeQueueOnRestart = this.transferResumeQueueOnRestart
           }
           // ★ 2026-11-15 审计修复（A3，修改人：DD1024z，修改时间：2026-11-15）：
           //   外部 JSON 里的路径/图标字段原先裸写 —— 落盘目录可被重定向到启动目录或系统目录
@@ -6400,6 +6970,17 @@ export class SftpSettingsTabComponent implements OnDestroy {
   /** ★ 2026-08-25：打开 NPM 包页面（关于信息-GitHub 源码右侧新增链接） */
   openNpm(): void {
     this._openExternal('https://www.npmjs.com/package/tabby-sftp-plus')
+  }
+
+  /**
+   * ★ 2026-11-23：打开更新日志（CHANGELOG.md）
+   * 功能描述：点击设置页「关于」区的「更新日志」按钮，打开 GitHub 上的 CHANGELOG.md 文件。
+   *          与 openGithub / openNpm 相同的外部打开通道（现已收口到 _openExternal）。
+   * @创建人：DD1024z + Deepseek-V4.1-Flash
+   * @创建时间：2026-11-23
+   */
+  openChangelog(): void {
+    this._openExternal(`${this.repoUrl}/blob/main/CHANGELOG.md`)
   }
 
   /**

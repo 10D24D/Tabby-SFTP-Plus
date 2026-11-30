@@ -3,8 +3,15 @@
  * 功能描述：本地/远程文件列表面板，负责路径栏、工具栏、文件列表渲染与交互
  * @创建人：DD1024z + Hy3
  * @创建时间：2026-07-29
- * @修改人：DD1024z + Hy4 Flash
- * @修改时间：2026-11-18 — 修「编辑路径时输入框不聚焦、光标不在末尾」：原 onEditRequest 聚焦后
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-26 — 新增 compactToolbarHidden 输入：面板过窄时由父组件临时隐藏
+ *              **连接标识**（label = 🌐 远程 ▾）。⚠ 上一版误隐藏 filter/bookmark/hidden，
+ *              用户纠正后改为 label（那三项恢复）。不改 paneHiddenItems 用户配置，
+ *              窗口拉宽自动恢复。resolvedPaneCustomOrder 叠加该临时过滤。
+ *              2026-11-22 — 路径编辑态改为**进入即全选整条路径**（对齐浏览器地址栏习惯，
+ *              用户明确要求：点开编辑框就直接全选，敲字即可整体替换）。原先 2026-11-18 为
+ *              「光标停在路径末尾」把 select() 换成了 setSelectionRange(len,len)，现在换回 select()。
+ *              2026-11-18 — 修「编辑路径时输入框不聚焦、光标不在末尾」：原 onEditRequest 聚焦后
  *              调 el.select()（全选整条路径，光标不在末尾），且 setTimeout(0) 等 ngIf 创建 input
  *              时序不可靠；改为 setSelectionRange(len,len) + _pendingPathFocus 在 ngAfterViewChecked
  *              里兑现（setTimeout 兜底）。blur / Esc / 销毁时清标志，避免延后抢焦点。
@@ -73,6 +80,7 @@ import * as fs from 'fs'
 import { SftpI18nService } from '../../services/sftp-i18n.service'
 import { DEFAULT_ICON_MAP } from '../core/icon-defaults'
 import { NAV_HEADER_KEY_PREFIX } from '../core/grouping'
+import { log } from '../../services/sftp-logger'
 
 export type PaneNavAction =
   | 'back' | 'forward' | 'up' | 'home' | 'refresh'
@@ -144,7 +152,8 @@ export type PaneSortAction = { col: string }
                 (keyup.escape)="onPathEscape()"
                 (focus)="onPathFocus()"
                 (blur)="onPathBlur()"
-                (mousedown)="$event.stopPropagation()"
+                (mousedown)="onPathPointerDown($event)"
+                (keydown)="onPathPointerDown()"
                 [disabled]="pathDisabled || pathPending" />
               <button *ngIf="!pathPending" type="button" class="path-clear-btn"
                 [title]="labels.filterClear" [disabled]="pathDisabled"
@@ -438,6 +447,9 @@ export class SftpFilePaneComponent {
   @Input() paneCustomOrder: Array<'label' | 'path' | 'back' | 'forward' | 'up' | 'refresh' | 'home' | 'filter' | 'bookmark' | 'hidden'> = ['label', 'back', 'forward', 'up', 'refresh', 'home', 'path', 'hidden', 'filter', 'bookmark']
   /** 被隐藏的工具栏项（设置页定制工具栏中取消勾选的项） */
   @Input() paneHiddenItems: string[] = []
+  /** ★ 2026-11-26（Hy4 flash）：面板过窄时临时隐藏的「标识类」工具栏按钮（filter/bookmark/hidden）。
+   *  由父组件传视图态，不写 paneHiddenItems（那是用户配置），窗口拉宽后自动恢复。 */
+  @Input() compactToolbarHidden: string[] = []
   /** 当前面板是否显示隐藏文件（眼睛图标按钮的激活态） */
   @Input() showHidden = false
   @Input() colHeaderLabelFn: (col: string) => string = (c) => c
@@ -676,7 +688,8 @@ export class SftpFilePaneComponent {
     const order = this.paneCustomOrder.filter((x): x is any => allowed.includes(x as any))
     const base = order.length ? order : allowed
     // 再按用户勾选过滤：全部取消勾选时允许返回空数组（工具栏整体不显示）
-    return base.filter(x => !this.paneHiddenItems.includes(x))
+    // ★ 2026-11-26（Hy4 flash）：叠加紧凑态临时隐藏（只影响显示，不改用户的 paneHiddenItems）
+    return base.filter(x => !this.paneHiddenItems.includes(x) && !this.compactToolbarHidden.includes(x))
   }
 
   isToolbarItem(item: string): item is 'back' | 'forward' | 'up' | 'refresh' | 'home' | 'filter' | 'bookmark' | 'hidden' {
@@ -749,6 +762,13 @@ export class SftpFilePaneComponent {
    *  失焦或外部导航时由 ngOnChanges 同步回已提交路径。 */
   pathModel = ''
   private _pathFocused = false
+  /** ★ 2026-11-23（修复全选）：进入编辑态时的路径快照 —— 重试全选期间若 input 值偏离快照，
+   *   说明用户已开始输入，立即停手不再抢选区。 */
+  private _pathEditSnapshot = ''
+  /** 用户对编辑框的手动交互标记（mousedown/keydown）：置位后重试链立即停止，尊重用户光标定位 */
+  private _pathUserInteracted = false
+  /** 窗口焦点补偿的监听器引用：窗口未获得焦点时 focus() 被吞，等窗口 focus 事件再补一次 */
+  private _pathWinFocusListener: (() => void) | null = null
 
   /**
    * 功能描述：外壳静态文案缓存（筛选/空状态/表头/工具栏标题/列头）。避免模板在每次变更检测里
@@ -852,13 +872,35 @@ export class SftpFilePaneComponent {
     this._crumbRO = null
     // 销毁后不再抢焦点（兜底 setTimeout 可能还未兑现）
     this._pendingPathFocus = false
+    // 移除窗口焦点补偿监听（若还挂着）
+    if (this._pathWinFocusListener) {
+      window.removeEventListener('focus', this._pathWinFocusListener)
+      this._pathWinFocusListener = null
+    }
+  }
+
+  /**
+   * 用户在编辑框上按下鼠标/键盘：置交互标记，重试全选链立即停手，尊重用户手动定位光标。
+   * mousedown 同时 stopPropagation（避免冒泡到面板外层触发其它行为）。
+   */
+  onPathPointerDown(ev?: MouseEvent): void {
+    this._pathUserInteracted = true
+    if (ev) ev.stopPropagation()
   }
 
   onPathFocus(): void {
     this._pathFocused = true
     this.pathFocused = true
-    // 从已提交路径开始编辑，避免残留上一次输入
-    this.pathModel = this.pathInput
+    // ★ 2026-11-23：仅在非编辑态聚焦时同步 pathModel（避免覆盖 _flushPathFocus 的 select()）。
+    //   编辑态进入时已在 onEditRequest 里赋过值；此处再赋值会触发 CD → DOM 更新 → 选区被重置。
+    if (!this.pathEditing) {
+      this.pathModel = this.pathInput
+    }
+    // [path-edit 诊断] 焦点进入 input 时的选区状态
+    try {
+      const el = this.pathInputRef?.nativeElement
+      if (el) log.info(`[path-edit] onPathFocus: editing=${this.pathEditing} sel=${el.selectionStart}/${el.selectionEnd} len=${el.value.length} active=${document.activeElement === el}`)
+    } catch { /* ignore */ }
   }
 
   onPathModelChange(v: string): void {
@@ -889,6 +931,11 @@ export class SftpFilePaneComponent {
     // ★ 2026-11-05：失焦即回到面包屑，避免编辑态 input 一直占着地址栏
     this.pathEditing = false
     this.pathBlur.emit()
+    // [path-edit 诊断]
+    try {
+      const el = this.pathInputRef?.nativeElement
+      if (el) log.info(`[path-edit] onPathBlur: sel=${el.selectionStart}/${el.selectionEnd} active=${document.activeElement === el}`)
+    } catch { /* ignore */ }
   }
 
   /** Esc：放弃本次输入（不提交），恢复成已提交路径并退出编辑态 */
@@ -948,14 +995,12 @@ export class SftpFilePaneComponent {
   /**
    * 切换到输入框并聚焦（✎ / 空白 / 「…」三个入口共用）。
    *
-   * ★ 2026-11-18（Hy4 Flash）修：原实现聚焦后调用 el.select() —— **全选**整条路径，
-   *   光标并不在末尾（用户反馈「不会自动聚焦在路径地址后面显示光标」）。改为
-   *   setSelectionRange(len, len) 把光标精确放到路径末尾，方便接着往下改目录名。
-   *
-   *   ⚠ 时序也一并加固：input 由 ngIf 在下一轮 CD 才创建，原来 setTimeout(0) 只是
-   *   「等一拍」，拿不到 ViewChild 就静默放弃（表现为输入框出来了却没焦点，随后 blur 退回
-   *   面包屑）。现在挂 _pendingPathFocus，在 ngAfterViewChecked 里 input 一挂上就兑现，
-   *   并用 setTimeout 兜底（flag 保证只兑现一次、不会反复抢光标）。
+   * ★ 2026-11-22（Deepseek-V4.1-Flash）：进入编辑态**默认全选整条路径**（用户要求，与浏览器地址栏
+   *   习惯一致 —— 点开即全选，直接敲字整体替换，不用先手动删）。
+   *   ⚠ 时序：input 由 ngIf 在下一轮 CD 才创建，原来 setTimeout(0) 只是「等一拍」，拿不到
+   *   ViewChild 就静默放弃（表现为输入框出来了却没焦点，随后 blur 退回面包屑）。现在挂
+   *   _pendingPathFocus，在 ngAfterViewChecked 里 input 一挂上就兑现，并用 setTimeout 兜底
+   *   （flag 保证只兑现一次、不会反复抢光标）。
    */
   onEditRequest(_ev?: MouseEvent): void {
     if (_ev) _ev.stopPropagation()
@@ -963,21 +1008,74 @@ export class SftpFilePaneComponent {
     this.pathModel = this.pathInput
     this.pathEditing = true
     this._pendingPathFocus = true
+    // ★ 2026-11-23：快照进入编辑态的路径 + 清交互标记（重试全选链的停止条件依据）
+    this._pathEditSnapshot = this.pathInput
+    this._pathUserInteracted = false
+    // [path-edit 诊断]
+    log.info(`[path-edit] onEditRequest: input="${this.pathInput}"`)
     // 兜底：某些宿主时序下 AfterViewChecked 不会兑现（如面板正在整体重建），下一拍再试
     setTimeout(() => this._flushPathFocus(), 0)
   }
 
-  /** 兑现进入编辑态的聚焦请求：input 挂载后把光标放到路径末尾；一次性，不重复抢焦点 */
+  /** 兑现进入编辑态的聚焦请求：input 挂载后聚焦并**全选整条路径**；一次性，不重复抢焦点 */
   private _flushPathFocus(): void {
     if (!this._pendingPathFocus) return
     const el = this.pathInputRef?.nativeElement
     if (!el) return
+    // ★ 2026-11-23：*ngIf 重建后 ViewChild 可能仍指向已从 DOM 摘除的旧 input，只认还挂在文档里的
+    if (!el.isConnected) return
     this._pendingPathFocus = false
     try {
       el.focus()
-      // ⛔ 不能用 select：那是全选，光标不会停在末尾
-      const end = el.value.length
-      el.setSelectionRange(end, end)
+      // [path-edit 诊断]
+      log.info(`[path-edit] flush: after focus sel=${el.selectionStart}/${el.selectionEnd} len=${el.value.length} active=${document.activeElement === el}`)
+      if (document.activeElement !== el) {
+        // 窗口/面板尚未获得焦点时 focus() 会被静默吞掉：等窗口下一次获得焦点再补一次（Wayview 同款补偿）
+        const listener = () => {
+          if (this._pathWinFocusListener === listener) {
+            window.removeEventListener('focus', listener)
+            this._pathWinFocusListener = null
+          }
+          if (!this.pathEditing || !el.isConnected) return
+          try { el.focus(); this._selectAllWhenReady(el, 0) } catch { /* ignore */ }
+        }
+        this._pathWinFocusListener = listener
+        window.addEventListener('focus', listener)
+        setTimeout(() => {
+          if (this._pathWinFocusListener === listener) {
+            window.removeEventListener('focus', listener)
+            this._pathWinFocusListener = null
+          }
+        }, 3000)
+        return
+      }
+      this._selectAllWhenReady(el, 0)
+    } catch { /* ignore */ }
+  }
+
+  /**
+   * 全选整条路径，但必须等到 [ngModel] 的 value 真正写入 DOM。
+   * 实测（宿主时序）：select() 执行时 input.value 仍是空串（len=0），80ms 后 value 才写入且
+   * 选区被重置到末尾 —— 单次 select 必然落空。因此每拍 select 一次并检查选区，直到选区完整
+   * 覆盖整条路径；期间用户一旦开始输入（value 偏离快照）或手动交互（mousedown/keydown）
+   * 立即停手，绝不与用户抢输入。参考 Wayview 的「多拍 + 焦点补偿」做法。
+   */
+  private _selectAllWhenReady(el: HTMLInputElement, attempt: number): void {
+    if (!this.pathEditing || !el.isConnected || attempt > 24) return
+    if (document.activeElement !== el || this._pathUserInteracted) return
+    try {
+      el.select()
+      const v = el.value
+      // 用户已开始输入（value 非空且偏离进入编辑态时的快照）→ 停手；
+      // value 为空 = [ngModel] 尚未写入，继续等下一拍。
+      if (v.length > 0 && v !== this._pathEditSnapshot) return
+      // 成功：value 已写入且选区完整覆盖整条路径
+      if (v.length > 0 && el.selectionStart === 0 && el.selectionEnd === v.length) {
+        log.info(`[path-edit] flush: select-all OK at attempt=${attempt} sel=${el.selectionStart}/${el.selectionEnd}`)
+        return
+      }
+      // value 还没写入（空串）或选区又被后续写入重置 → 下一拍再试
+      setTimeout(() => this._selectAllWhenReady(el, attempt + 1), 0)
     } catch { /* ignore */ }
   }
 

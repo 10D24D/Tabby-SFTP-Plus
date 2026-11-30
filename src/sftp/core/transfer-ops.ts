@@ -3,7 +3,10 @@
  * @创建人：DD1024z + Hy3
  * @创建时间：2026-07-16
  * @修改人：DD1024z + Step-5-Preview
- * @修改时间：2026-10-19 — P1 修复：目录传输取消后已排队文件继续写入。gatedDirTask 原先只在
+ * @修改时间：2026-11-24 — 目录递归的 children 顺序确定化：下载（readdir）、合并上传与目录
+ *              上传（listChildren）三处按名称自然序排序（compareNamesNatural），分卷文件
+ *              等不再按 fs/远端返回顺序随机入队。
+ *              2026-10-19 — P1 修复：目录传输取消后已排队文件继续写入。gatedDirTask 原先只在
  *              占槽前（dirGate）检查一次 isAborted，而目录内全部文件任务经 entries.map
  *              一次性创建；用户取消后已进入 limiter 等待队列的任务被 release() 直接交接
  *              唤醒（ConcurrencyLimiter 不递减计数）⇒ 原样执行 fn，成百上千个已排队文件
@@ -74,6 +77,8 @@ import { type FolderTransferCtx } from './panel-types'
 import { type SFTPFile } from '../../services/sftp.service'
 
 import {safeEntryName, localEntryName } from './path-utils'
+
+import { compareNamesNatural } from './file-utils'
 
 import { parseRemoteMtime } from './conflict'
 
@@ -350,6 +355,10 @@ export class DownloadDirUseCase {
     try {
       await this.ports.localFs.mkdirRecursive(localDir)
       const entries = await this.ports.sftp.readdir(remoteSrc)
+      // ★ 2026-11-24（修改人：DD1024z）：按名称自然序排序——远端 readdir 顺序不保证，
+      //   分卷文件等此前按服务端返回顺序入队，传输记录显示上显得随机；
+      //   排序同时让 local-name 冲突分配（allocateLocalName）的顺序确定。
+      entries.sort((a, b) => compareNamesNatural(a.name, b.name))
 
       /**
        * ★ 2026-11-15 审计修复（B4 补口，修改人：DD1024z，修改时间：2026-11-15）：
@@ -748,6 +757,9 @@ export class MergeLocalDirUseCase {
     let success = true
     try {
       const children = await this.ports.localFs.listChildren(localSrc)
+      // ★ 2026-11-24（修改人：DD1024z）：按名称自然序排序（fs.readdir 顺序不保证），
+      //   合并上传的目录内容顺序恒定。
+      children.sort((a, b) => compareNamesNatural(a.name, b.name))
       for (const c of children) {
         // ★ 2026-09-20：合并覆盖接入中止/暂停门控（与常规目录上传对齐）
         if (ctx && this.ports.folder) {
@@ -1104,6 +1116,9 @@ export class UploadPathUseCase {
       //   抛异常（权限/目录被删/磁盘错误）会绕过 finally 的 finish，folder 进度条目永久卡「传输中」
       //   （folder 条目不参与 _tickAllTransfers，15 分钟 stall 清理也到不了它）
       const children = await this.ports.localFs.listChildren(localPath)
+      // ★ 2026-11-24（修改人：DD1024z）：按名称自然序排序（fs.readdir 顺序不保证），
+      //   分卷文件等此前按 readdir 顺序入队，队列顺序显得随机。
+      children.sort((a, b) => compareNamesNatural(a.name, b.name))
       const tasks = children
         // ★ 中危#22修复：显式检查isSymbolicLink===true，避免undefined时误过滤
         .filter(c => c.isSymbolicLink !== true)

@@ -2,13 +2,19 @@
  * SFTP+ 传输队列面板（从主面板抽离）
  * 创建人：DD1024z + Hy3
  * 创建时间：2026-07-11
- * 修改人：DD1024z + Step-5-Preview
- * 修改时间：2026-10-19 — 2026-10-19 全量审计 P2-20：去掉两处**硬编码文案兜底**——
+ * 修改人：DD1024z + Hy4 flash
+ * 修改时间：2026-11-26 — 传输中面板的文件名不再写死 max-width:180px：改 flex:1 + min-width:0
+ *              吃掉标题行剩余宽度（用户截图：面板还有大片空位却只显示半截名称）；右侧徽标
+ *              flex-shrink:0 保证不被挤到第二行。省略号三件套与 title tooltip 保留。
+ *              2026-10-19 — 2026-10-19 全量审计 P2-20：去掉两处**硬编码文案兜底**——
  *              ① 隐藏面板按钮的 title 原写 `i18n.t('transfer.hidePanel') || 'Hide'`；
  *              ② 「已跳过」标签的 title 是**纯硬编码英文**（issue #15 说明），没有任何 i18n。
  *              i18n.t() 本身已有「当前语言 → en-US → 返回 key」三级回退（见 sftp-i18n.service），
  *              硬编码兜底只在 key 被改名/缺失时生效，而那时它做的是**静默显示错语言**，
  *              反倒掩盖了缺 key 的事实；故一律去掉兜底、硬编码 title 换成 i18n key。
+ *              2026-11-24（用户：「队列中，不用特意『⏳ 队列中』显示吧，把现有的 ⌛️ 图标换成
+ *              ⏰️ 就好了？」）：排队条目的「⏳ 队列中」文字标签去掉，只保留 ⏰ 图标（沿用原虚线
+ *              小框 + tooltip「队列中」）——与传输记录对话框同一口径。
  *              2026-09-26 — 新增「预估剩余时间」显示（etaText）：用 bytesTotal/bytesDone 与
  *              EMA 平滑后的数值速率 speedBps 估算，随速度/百分比一同展示；总量未知、
  *              暂停、排队、已跳过、或字节停止推进 >5s 时自动隐藏，不给假数字
@@ -51,7 +57,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core'
 
 import { SftpI18nService } from '../../services/sftp-i18n.service'
 import type { PanelTransferItem } from '../core/panel-types'
-import { formatPercent, formatSize } from '../core/file-utils'
+import { formatPercent, formatSize, formatSpeedFromSize } from '../core/file-utils'
 
 /**
  * ★ 2026-09-26（二次修正，取代当日的「停流即隐藏」）：**剩余时间一旦测到就不再消失**。
@@ -90,7 +96,12 @@ const ETA_INFINITE_TEXT = '∞'
       (mousedown)="$event.stopPropagation()"
       (wheel)="$event.stopPropagation()">
       <div class="transfer-header">
-        <span>{{ i18n.t('transfer.inProgress') }} <span class="transfer-count" *ngIf="transfers.length">({{ transfers.length }})</span></span>
+        <!-- ★ 2026-11-24（用户：「突然出现合计速度会让界面抖动」）：标题与合计速度拆成两个 flex item，
+             各自 nowrap；标题可省略号收缩，合计速度固定不被拆——出现/消失不会把标题折行导致 header 改高。 -->
+        <span class="transfer-header-title">{{ i18n.t('transfer.inProgress') }} <span class="transfer-count" *ngIf="transfers.length">({{ transfers.length }})</span></span>
+        <!-- ★ 2026-11-24：多任务并发时共用同一条 SSH/TCP 通道，单条速度会趋近均分带宽；
+             合计速度才是链路真实吞吐（用户疑问「三个都是 200 KB/s 合理吗」的答案就在这里） -->
+        <span class="transfer-total-speed" *ngIf="totalSpeedText as ts">· {{ i18n.t('transfer.totalSpeed') }} {{ ts }}</span>
         <div class="transfer-header-btns">
           <button class="btn-link" (click)="minimizeChange.emit(true)" title="{{ i18n.t('transfer.minimizePanel') }}">─</button>
           <button class="btn-link" (click)="hiddenChange.emit(true)" title="{{ i18n.t('transfer.hidePanel') }}">✕</button>
@@ -112,12 +123,19 @@ const ETA_INFINITE_TEXT = '∞'
             <span *ngIf="modeOf(t) === 'tar'" class="mode-tag tag-tar" [title]="i18n.t('log.modeTar')">📦 {{ i18n.t('log.modeTar') }}</span>
             <span *ngIf="modeOf(t) === 'sftp'" class="mode-tag tag-sftp" [title]="i18n.t('log.modeSftp')">⇄ {{ i18n.t('log.modeSftp') }}</span>
             <span class="paused-tag" *ngIf="t.paused">{{ i18n.t('transfer.paused') }}</span>
-            <span class="queued-tag" *ngIf="t.queued" title="{{ i18n.t('transfer.queued') }}">⏳</span>
+            <!-- ★ 2026-11-24（用户要求）：队列中不再写「⏳ 队列中」文字，只留 ⏰ 图标
+                 （虚线小框保留——去掉文字后仍要在文件名行里一眼可见；语义靠 tooltip「队列中」） -->
+            <span class="queued-tag" *ngIf="t.queued" title="{{ i18n.t('transfer.queued') }}">⏰</span>
             <!-- ★ 2026-09-07 issue #15+：自动跳过（内容相同），用灰色 tag + 不显示速度/百分比区分于常规成功 -->
             <span class="skipped-tag" *ngIf="t.skippedAsDuplicate" [title]="i18n.t('transfer.skippedAsDuplicateHint')">↪ {{ i18n.t('transfer.skippedAsDuplicate') }}</span>
           </div>
           <div class="transfer-sub" *ngIf="t.isFolder && t.currentItem">
-            {{ t.currentItem }}<span *ngIf="t.currentItemSize != null">  {{ formatSize(t.currentItemSize) }}</span> ({{ t.itemDone }}{{ t.itemCount > 0 ? '/' + t.itemCount : '' }})
+            {{ t.currentItem }}<span *ngIf="t.currentItemSize != null">  {{ formatSize(t.currentItemSize) }}</span>
+            ({{ t.itemDone }}{{ t.itemCount > 0 ? '/' + t.itemCount : '' }})
+            <!-- ★ 2026-11-23 P0：文件夹传输增加文件数百分比，解决“按字节进度”在文件大小差异大时的误导 -->
+            <span *ngIf="t.itemCount > 0 && t.itemDone > 0" class="item-percent">
+              · {{ formatPercent((t.itemDone / t.itemCount) * 100) }}%
+            </span>
           </div>
         </div>
         <div class="transfer-stats">
@@ -160,9 +178,19 @@ const ETA_INFINITE_TEXT = '∞'
       font-size: 11px;
     }
     .transfer-title { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    .transfer-name { font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* ★ 2026-11-26（Hy4 flash）：名称宽度不再写死 180px —— 面板明明还有大片空位却只显示
+       「db_backup_...cg...」半截（用户截图）。改为 flex:1 吃掉 .transfer-title 的剩余宽度，
+       min-width:0 允许它先于右侧徽标收缩（徽标都是 flex-shrink:0 ⇒ 不会被挤到第二行、行高不变）。
+       ⛔ 必须保留 overflow/text-overflow/white-space 三件套：窄面板 / 长文件名时仍能省略号，
+       完整名靠 [title] tooltip（模板已有）。无头实测 1100px 面板下 180px → 806px、行高不变。 */
+    .transfer-name {
+      font-weight: 600; flex: 1 1 auto; min-width: 0; max-width: none;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
     .transfer-size { font-size: 10px; color: var(--_text-muted); white-space: nowrap; }
     .transfer-sub { font-size: 10px; color: var(--_text-muted); margin-top: 2px; padding-left: 20px; }
+    /* ★ 2026-11-23 P0：文件夹传输文件数百分比，与 itemDone/itemCount 同行显示 */
+    .item-percent { font-size: 10px; color: var(--_primary, #3b82f6); font-weight: 500; margin-left: 4px; }
     /* ★ 对齐冲突框 .conflict-direction：彩色底 + 粗箭头，一眼分清上传/下载 */
     .dir-badge {
       flex-shrink: 0; font-size: 11px; font-weight: 700;
@@ -220,7 +248,15 @@ const ETA_INFINITE_TEXT = '∞'
     .btn-pause { color: var(--_primary); }
     .btn-resume { color: #22c55e; }
     .paused-tag { font-size: 10px; color: #f59e0b; font-weight: 600; margin-left: 4px; }
-    .queued-tag { font-size: 10px; opacity: 0.7; margin-left: 4px; }
+    /* ★ 2026-11-23：排队状态用虚线边框+半透明背景区分于进行中条目 */
+    /* ★ 2026-11-24（用户要求）：标签内只剩 ⏰ 图标，字号 10→12px、内距 6→5px（纯图标不需要文字间距） */
+    .queued-tag {
+      font-size: 12px; color: var(--_text-muted); font-weight: 500;
+      padding: 0 5px; border-radius: 3px; line-height: 1.5;
+      background: rgba(158, 158, 158, 0.12);
+      border: 1px dashed rgba(158, 158, 158, 0.4);
+      margin-left: 4px;
+    }
     .skipped-tag { font-size: 10px; color: var(--_text-muted); margin-left: 4px; }
     .transfer-header {
       display: flex; align-items: center; justify-content: space-between;
@@ -230,10 +266,14 @@ const ETA_INFINITE_TEXT = '∞'
       background: linear-gradient(var(--_surface), var(--_surface)),
                   linear-gradient(var(--_content, #f9fafb), var(--_content, #f9fafb));
     }
+    /* ★ 2026-11-24：标题可收缩（省略号），合计速度固定不折行——避免「合计速度」出现/消失时 header 改高 */
+    .transfer-header-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
     .transfer-header button { background: none; border: none; cursor: pointer; font-size: 14px; opacity: 0.6; padding: 0; line-height: 1; }
     .transfer-header button:hover { opacity: 1; }
-    .transfer-header-btns { display: flex; gap: 6px; align-items: center; }
+    .transfer-header-btns { display: flex; gap: 6px; align-items: center; margin-left: auto; }
     .transfer-count { font-size: 10px; opacity: 0.7; }
+    /* ★ 2026-11-24：合计速度——比标题稍淡，不抢「传输中」的第一眼 */
+    .transfer-total-speed { font-size: 10px; font-weight: 400; opacity: 0.7; margin-left: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; }
     .sftp-transfers-mini {
       padding: 2px 10px; font-size: 11px; cursor: pointer;
       background: var(--_surface); border-radius: 4px;
@@ -260,6 +300,23 @@ export class SftpTransferQueueComponent {
 
   /** trackBy：按对象引用，避免 200ms 传输 tick 触发 detectChanges 时重建所有传输行 DOM */
   trackByTransfer = (_: number, t: PanelTransferItem): PanelTransferItem => t
+
+  /**
+   * ★ 2026-11-24：所有进行中任务的**合计速度**。
+   *
+   * 并发传输共用同一条 SSH/SFTP 连接（同一个 TCP 流），拥塞控制会让 N 条流趋近
+   * 均分总带宽 —— 所以「三个任务都显示 200 KB/s」不是显示错误，而是各自瞬时测量
+   * 的真实值。把各条 speedBps 相加展示，用户才能看到链路真实吞吐。
+   * 排队（未开传）/ 暂停 / 已跳过不产生字节，一律不计入。
+   */
+  get totalSpeedText(): string {
+    let sum = 0
+    for (const t of this.transfers) {
+      if (t.queued || t.paused || t.skippedAsDuplicate) continue
+      if (t.speedBps > 0) sum += t.speedBps
+    }
+    return sum > 0 ? formatSpeedFromSize(sum, 1000) : ''
+  }
 
   /** 紧凑徽章文案（空间有限）；悬停看完整方向说明 */
   directionBadge(t: PanelTransferItem): string {
@@ -322,13 +379,17 @@ export class SftpTransferQueueComponent {
     return this.i18n.t('transfer.etaRemaining', { time })
   }
 
-  /** 剩余时间格式化：`38s` / `2m05s` / `1h07m`。与 formatDuration 的差别在于
-   *  不显示毫秒、分钟以下不保留小数 —— ETA 是估算，给 `2.3s` 这种精度纯属误导。 */
+  /** ★ 2026-11-23：剩余时间格式化（支持小数秒和毫秒）
+   *  - < 1秒：显示毫秒，如 `529ms`
+   *  - 1~60秒：保留一位小数，如 `12.4s`、`7.2s`、`4.5s`
+   *  - ≥ 60秒：分钟+整数秒，如 `2m05s`、`1h07m` */
   private _formatEta(ms: number): string {
-    const sec = Math.max(1, Math.round(ms / 1000))
-    if (sec < 60) return `${sec}s`
+    if (ms < 1000) return `${Math.round(ms)}ms`
+    const sec = ms / 1000
+    if (sec < 60) return `${sec.toFixed(1)}s`
     const min = Math.floor(sec / 60)
-    if (min < 60) return `${min}m${String(sec % 60).padStart(2, '0')}s`
+    const s = Math.round(sec % 60)
+    if (min < 60) return `${min}m${String(s).padStart(2, '0')}s`
     const hr = Math.floor(min / 60)
     return `${hr}h${String(min % 60).padStart(2, '0')}m`
   }

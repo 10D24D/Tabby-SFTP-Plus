@@ -3,8 +3,11 @@
  * 功能描述：上传/下载覆盖冲突确认对话框，展示本地/远程两侧文件大小、修改时间、路径供用户选择
  * @创建人：DD1024z + Hy3
  * @创建时间：2026-07-16
- * @修改人：DD1024z + Step-5-Preview
- * @修改时间：2026-10-19 — 2026-10-19 全量审计 P2-19：摘要行的「—」占位 tooltip 原是**硬编码中文**
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-25 — 底部按钮顺序改为「跳过 / 重命名 / 覆盖 / 取消」：取消垫底，与新建
+ *             文件夹 / 确认 / 编辑器等绝大多数对话框的「主操作… / 取消」一致；整行由居中改为
+ *             右对齐（批量链接行保持居中不动）。键盘语义未动：Enter 默认动作仍是「跳过」。
+ *             2026-10-19 — 2026-10-19 全量审计 P2-19：摘要行的「—」占位 tooltip 原是**硬编码中文**
  *              （远程/本地各一句），英文等界面会直接露出中文；改为 i18n key
  *              conflict.digestUnavailableRemote / conflict.digestUnavailableLocal。
  *              2026-10-13 — P1 修复：冲突框的 Enter 劫持焦点按钮——overlay 级 Enter 原被无条件
@@ -125,8 +128,9 @@ import { formatDate, formatSize } from '../core/file-utils'
           </div>
         </div>
         <div class="conflict-footer">
+          <!-- ★ 2026-11-25：顺序统一为「主操作… / 取消」——取消垫底，与新建文件夹 / 确认 /
+               编辑器等对话框一致；「跳过」仍是 Enter 默认动作（见 onKeyDown）。 -->
           <div class="conflict-actions">
-            <button class="conflict-btn" (click)="resolve.emit('cancel')">{{ i18n.t('conflict.cancel') }}</button>
             <!-- ★ 2026-09-29：内容实际相同时把「跳过」高亮为推荐动作（与绿色提示条同色），
                  与 Enter 默认动作（onKeyDown → skip）保持一致；内容不同则保持普通次要按钮外观 -->
             <button class="conflict-btn conflict-btn-skip"
@@ -134,6 +138,7 @@ import { formatDate, formatSize } from '../core/file-utils'
                     (click)="resolve.emit('skip')">{{ i18n.t('conflict.skip') }}</button>
             <button class="conflict-btn conflict-btn-rename" (click)="resolve.emit('rename')">{{ i18n.t('conflict.rename') }}</button>
             <button class="conflict-btn conflict-btn-danger" (click)="resolve.emit('overwrite')">{{ i18n.t('conflict.overwrite') }}</button>
+            <button class="conflict-btn" (click)="resolve.emit('cancel')">{{ i18n.t('conflict.cancel') }}</button>
           </div>
           <div class="conflict-all-row">
             <span class="conflict-all-label">{{ i18n.t('conflict.batch') }}</span>
@@ -270,7 +275,8 @@ import { formatDate, formatSize } from '../core/file-utils'
     .conflict-vs-line { flex: 1; height: 1px; background: var(--_border, rgba(128,128,128,0.2)); }
     .conflict-vs { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 0 10px; color: var(--_text); opacity: 0.4; letter-spacing: 1px; }
     .conflict-footer { flex-shrink: 0; }
-    .conflict-actions { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    /* ★ 2026-11-25：与其他对话框的 .dialog-buttons 一致改为右对齐（取消垫底在视觉上靠右） */
+    .conflict-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
     .conflict-btn {
       padding: 6px 18px; border-radius: 6px; border: 1px solid var(--_border);
       background: var(--_content); color: var(--_text); cursor: pointer;

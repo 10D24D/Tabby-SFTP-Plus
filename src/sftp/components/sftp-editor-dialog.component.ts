@@ -2,8 +2,12 @@
  * SFTP+ 文本文件编辑对话框（本地 / 远程）
  * @创建人：DD1024z + Hy3
  * @创建时间：2026-08-05
- * @修改人：DD1024z + Deepseek-V4.1-Flash
- * @修改时间：2026-11-05 — 软换行下行号**不再隐藏**：改为按 VS Code 口径逐逻辑行对齐（折行处留空行，
+ * @修改人：DD1024z + Hy4 flash
+ * @修改时间：2026-11-26 — 右上角关闭按钮加 file-dialog-win-close 类，与其他对话框
+ *              .dialog-close 对齐红色 hover（最小化/最大化保持中性灰、saving 时不亮红）。
+ *              2026-11-25 — 编辑器错误态（超 5 MB / 加载失败）底栏新增「在系统中打开」按钮：
+ *              由父级 showSourceSystemAction 控制，走 sourceSystemAction 输出，不依赖 editorLocalPath。
+ *              2026-11-05 — 软换行下行号**不再隐藏**：改为按 VS Code 口径逐逻辑行对齐（折行处留空行，
  *              行号仍落在逻辑行首）。每个逻辑行占几个视觉行由离屏镜像实测（每行一个块级 div 读高度），
  *              打字走按行增量重测（≈10ms），宽度变化由 ResizeObserver 触发全量重测，行数超 3 万时
  *              跳过对齐（宁可暂时不显示，也不让编辑器卡住）。行号开关不再因换行置灰。
@@ -94,7 +98,7 @@ function textareaSelectedText(ta?: ElementRef<HTMLTextAreaElement>): string {
            (keydown)="onOverlayKeydown($event)">
       <div class="dialog file-dialog-shell" [class.is-maximized]="maximized"
         [class.has-external-dirty]="externalEditPrompt">
-        <div class="dialog-title">
+        <div class="dialog-title" (dblclick)="toggleMaximize()">
           <div class="file-dialog-title-wrap">
             <!-- ★ 2026-11-20（Deepseek-V4.1-Flash）：标题只留文件名。
                  编辑窗本身就能查看与修改，再冠一个「编辑 — 」纯属噪音（用户要求去掉）。
@@ -123,7 +127,8 @@ function textareaSelectedText(ta?: ElementRef<HTMLTextAreaElement>): string {
                 <path d="M3.75 1.5H10.5V8.25"/>
               </svg>
             </button>
-            <button type="button" class="file-dialog-win-btn"
+            <!-- ★ 2026-11-26（Hy4 flash）：关闭按钮专用类 —— 与其他对话框 .dialog-close 对齐红色 hover -->
+            <button type="button" class="file-dialog-win-btn file-dialog-win-close"
               (click)="onCloseClick()"
               [disabled]="saving" [title]="i18n.t('app.close')">
               <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
@@ -170,6 +175,12 @@ function textareaSelectedText(ta?: ElementRef<HTMLTextAreaElement>): string {
               (click)="systemAction.emit()" [disabled]="loading || saving || !!error"
               [title]="i18n.t('file.editInSystem')">
               {{ i18n.t('file.editInSystem') }}
+            </button>
+            <!-- ★ 2026-11-25（Hy4 flash）：错误态仍可把原文件交系统默认程序打开（不受 5 MB 编辑上限限制） -->
+            <button type="button" class="file-dialog-system-btn" *ngIf="showSourceSystemAction"
+              (click)="sourceSystemAction.emit()" [disabled]="loading || saving"
+              [title]="i18n.t('file.openInSystem')">
+              {{ i18n.t('file.openInSystem') }}
             </button>
             <button type="button" class="file-dialog-system-btn"
               (click)="copy()" [disabled]="loading || saving || !!error || !canCopy"
@@ -248,6 +259,8 @@ export class SftpEditorDialogComponent implements OnChanges, OnDestroy, AfterVie
   @Input() content = ''
   @Input() error = ''
   @Input() showSystemAction = false
+  /** ★ 2026-11-25（Hy4 flash）：错误态专用「在系统中打开」——加载失败时 editorLocalPath 为空，正常按钮不渲染 */
+  @Input() showSourceSystemAction = false
   /** 是否显示行号（设置项，默认 true） */
   @Input() showLineNumbers = true
   /** ★ 2026-10-08：长行是否自动换行（设置项，默认 false = 横向滚动看全）。
@@ -315,6 +328,8 @@ export class SftpEditorDialogComponent implements OnChanges, OnDestroy, AfterVie
   @Output() cancel = new EventEmitter<void>()
   // ★ 2026-09-20 A8 审计修复：删除死输出 closeConfirm（从不 emit，父模板也未绑定）
   @Output() systemAction = new EventEmitter<void>()
+  /** ★ 2026-11-25（Hy4 flash）：错误态「在系统中打开」——父级用原始条目来源，不用本对话框的本地副本 */
+  @Output() sourceSystemAction = new EventEmitter<void>()
   /** ★ 2026-10-08：显示开关变更 —— 由父级写入配置（含持久化），本组件只发事件 */
   @Output() wordWrapChange = new EventEmitter<boolean>()
   @Output() lineNumbersChange = new EventEmitter<boolean>()
@@ -933,6 +948,17 @@ export class SftpEditorDialogComponent implements OnChanges, OnDestroy, AfterVie
     if (this.saving) return
     this.maximized = !this.maximized
     SftpEditorDialogComponent.saveMaximized(this.maximized)
+    // ★ 2026-11-23：强制立即更新 DOM，避免双击后需点击其他地方才生效
+    this.cdr.markForCheck()
+    this.cdr.detectChanges()
+    // 直接切换根元素的 class，确保立即生效
+    if (this.overlayEl) {
+      const shell = this.overlayEl.nativeElement.querySelector('.file-dialog-shell')
+      if (shell) {
+        if (this.maximized) shell.classList.add('is-maximized')
+        else shell.classList.remove('is-maximized')
+      }
+    }
   }
 
   onCloseClick(): void {

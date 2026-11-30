@@ -3,7 +3,10 @@
  * @创建人：DD1024z + Hy3
  * @创建时间：2026-07-16
  * @修改人：DD1024z + Hy4 preview
- * @修改时间：2026-10-20 — 拖放落点接入收尾（冲突执行体端点化后解锁）：local-paths → 左栏远程
+ * @修改时间：2026-11-24 — 批量拖拽入队顺序与点选顺序解耦：_handleInternalPayload 入口先按
+ *              文件名自然序排序 payload.paths、_handleOsPaths 入口按 basename 排序 osPaths，
+ *              整批打包/逐项入队/端点直传的顺序恒定。
+ *              2026-10-20 — 拖放落点接入收尾（冲突执行体端点化后解锁）：local-paths → 左栏远程
  *              2026-10-20 全量审计：_handleOsPaths 的「OS 文件拖入左栏远程端点」由显式拒绝改为接入
  *                uploadLocalToRemoteEndpoint —— 与面板内本机条目拖入同一条通道，消除行为分叉。
  *              （上传）此前端口未实现、只能显式拒绝，现已由面板 `uploadLocalToRemoteEndpoint`
@@ -57,6 +60,8 @@ import { isPathInside } from './fs-ops'
 import * as os from 'os'
 
 import { safeEntryName } from './path-utils'
+
+import { compareNamesNatural, sortedPathsByNameNatural } from './file-utils'
 
 import { log } from '../../services/sftp-logger'
 /**
@@ -143,8 +148,9 @@ export interface DropContextPort {
 
 export interface DropTransferPort {
   uploadToRemote(remoteDir: string, localPath: string): Promise<boolean>
-  /** 上传入队：预注册占位条目 + 并发调度（与下载对称）；destRemoteDir 可选覆盖目标目录 */
-  streamUploadOne(localPath: string, destRemoteDir?: string): Promise<void>
+  /** 上传入队：预注册占位条目 + 并发调度（与下载对称）；destRemoteDir 可选覆盖目标目录。
+   *  ★ 2026-11-24：回传 boolean 真实成败（失败重试据此写回 retryResult）；未使用返回值的调用方不受影响。 */
+  streamUploadOne(localPath: string, destRemoteDir?: string): Promise<boolean>
   /**
    * ★ 2026-09-29（四）：多选/拖拽多项先试「整批打成一个归档」。
    * 返回 true = 本批已由打包通道处理完，调用方**必须直接收工**（再逐项入队会重传整批）；
@@ -152,7 +158,7 @@ export interface DropTransferPort {
    * 可选成员：未实现时按「未接管」处理 —— 拖拽在任何情况下都不能因这条加速路径变差。
    */
   tryUploadBatch?(localPaths: string[], remoteDir: string): Promise<boolean>
-  downloadRemoteEntry(entry: RemoteDropEntry, destLocalDir?: string): Promise<void>
+  downloadRemoteEntry(entry: RemoteDropEntry, destLocalDir?: string): Promise<boolean>
   /**
    * ★ 2026-10-20（用户反馈）：目标栏是**远程端点**（左栏切到远程 / 右栏本身是远程）时的跨栏通道 ——
    *   此前左栏远程时这类拖放一律被 `_isReallyLocalPane` 守卫拒绝并提示「暂不支持拖放到此」，
@@ -282,6 +288,13 @@ export class DropUseCase {
   ): Promise<boolean> {
     const ctx = this.ports.context
     if (!ctx.isConnected() || !ctx.hasSftpSession()) return false
+
+    // ★ 2026-11-24（修改人：DD1024z）：先按文件名自然序排序——各分支（整批打包/逐项
+    //   入队/端点直传）此前都直接沿用 payload 里的点选顺序，队列顺序显得随机；
+    //   排序后顺序恒定，且打包归档内的文件顺序也随之确定。
+    //   （DragPayload 两种 kind 的 paths 条目都带 name，统一按 name 排序）
+    const sortedPaths = payload.paths as Array<{ name: string }>
+    sortedPaths.sort((a, b) => compareNamesNatural(a.name, b.name))
 
     if (payload.kind === 'local-paths' && targetPane === 'remote') {
       const remoteDir = destDirOverride || ctx.getRemotePath()
@@ -457,6 +470,10 @@ export class DropUseCase {
   private async _handleOsPaths(osPaths: string[], targetPane: DropPane, destDirOverride?: string, crossPane = false): Promise<void> {
     if (!osPaths.length) return
 
+    // ★ 2026-11-24（修改人：DD1024z）：OS 拖入路径按 basename 自然序排序——资源管理器
+    //   给出的顺序随选择方式变化，保证整批打包/逐项入队顺序恒定。
+    osPaths = sortedPathsByNameNatural(osPaths)
+
     const ctx = this.ports.context
     const localDest = destDirOverride || ctx.getLocalPath()
 
@@ -555,10 +572,10 @@ export interface PanelDropHost {
    */
   enqueueLocalSamePaneConflict?(src: string, dest: string, isDir: boolean): Promise<void> | void
   uploadPathToRemote(remoteDir: string, localPath: string): Promise<boolean>
-  streamUploadOne(localPath: string, destRemoteDir?: string): Promise<void>
+  streamUploadOne(localPath: string, destRemoteDir?: string): Promise<boolean>
   /** ★ 2026-09-29（四）：多选批量打包入口（可选，未实现则一律逐项） */
   tryUploadBatch?(localPaths: string[], remoteDir: string): Promise<boolean>
-  streamDownloadOne(file: SFTPFile, targetLocalDir?: string): Promise<void>
+  streamDownloadOne(file: SFTPFile, targetLocalDir?: string): Promise<boolean>
   /**
    * ★ 2026-10-20（用户反馈）：远程条目拖到**另一栏的远程端点**（远程↔远程拖拽）。
    * `destPane` 是目标栏标识（几何语义），源恒为另一栏 —— 面板侧据此选方向：

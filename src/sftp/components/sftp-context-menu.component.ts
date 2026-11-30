@@ -56,6 +56,8 @@ export type ContextMenuAction =
   // ★ 2026-11-05：原 viewFile / editFile 合并为 openFile（面板内「打开」，按内容进编辑器或查看器）
   | 'openFile' | 'openLocal' | 'upload' | 'download' | 'downloadTo' | 'transfer'
   | 'revealInExplorer' | 'chmod' | 'details'
+  // ★ 2026-11-24：双栏各选中一个文件时比对两侧内容（大小 + sha1/sha256 摘要）
+  | 'compareFiles'
   | 'copy' | 'cut' | 'paste' | 'refresh' | 'selectAll' | 'selectInvert' | 'copyPath'
 
 export type HeaderMenuAction =
@@ -112,6 +114,11 @@ export const FILE_MENU_REGISTRY: Record<ContextMenuAction, FileMenuItemDef> = {
   delete:           { labelKey: 'app.delete', shortcut: 'Del', danger: true, category: 'modify' },
   chmod:            { labelKey: 'permission.title', category: 'info' },
   details:          { labelKey: 'file.properties', category: 'info' },
+  /**
+   * ★ 2026-11-24（用户诉求）：双栏模式下两栏各选中一个文件时，比对两侧内容是否相同。
+   *   与「冲突对话框里的内容摘要」共用同一套 ContentDigestService，判定口径完全一致。
+   */
+  compareFiles:     { labelKey: 'file.compareFiles', category: 'info' },
   newFolder:        { labelKey: 'file.newFolder', category: 'create' },
   newFile:          { labelKey: 'file.newFile', category: 'create' },
   refresh:          { labelKey: 'app.refresh', shortcut: 'F5', category: 'panel' },
@@ -128,7 +135,7 @@ export const FILE_MENU_REGISTRY: Record<ContextMenuAction, FileMenuItemDef> = {
  */
 export const DEFAULT_FILE_MENU_ORDER: ContextMenuAction[] = [
   'transfer', 'upload', 'download', 'downloadTo', 'openFile', 'openLocal', 'revealInExplorer',
-  'copy', 'cut', 'paste', 'rename', 'delete', 'chmod', 'details',
+  'copy', 'cut', 'paste', 'rename', 'delete', 'chmod', 'details', 'compareFiles',
   'newFolder', 'newFile', 'refresh', 'selectAll', 'selectInvert', 'copyPath',
 ]
 
@@ -367,6 +374,12 @@ export class SftpContextMenuComponent implements OnChanges, OnDestroy {
   @Input() canView = false
   @Input() canEdit = false
   @Input() canTransfer = false
+  /**
+   * ★ 2026-11-24（用户诉求）：**另一栏**是否恰好选中 1 个文件（非目录）。
+   *   父组件按对端槽位（local / remote / rl）取选中集后传入；单栏布局下对端不可
+   *   操作 ⇒ 恒为 false，菜单项自然不出现，不必额外判断布局模式。
+   */
+  @Input() peerSingleFileSelected = false
   @Input() modKey = 'Ctrl'
   // ★ 2026-09-20 A8 审计修复：删除两个死输入——isZh 从未被父模板传入且模板未使用；
   //   hasFileActions 已 @deprecated 且模板从未读取（父组件却每轮变更检测都计算并传值，整条链路空转）。
@@ -431,6 +444,20 @@ export class SftpContextMenuComponent implements OnChanges, OnDestroy {
 
   get hasRemoteChmod(): boolean {
     return this.dataPane === 'remote' && this.singleSelected
+  }
+
+  /**
+   * ★ 2026-11-24（用户诉求）：双栏各选一个**文件**时显示「比对文件」。
+   *
+   *   三点刻意的取舍：
+   *   ① 只比文件、不比目录：目录比对要递归展开两侧树，是另一套能力（首版不做）；
+   *   ② **不复用** canTransfer：它会把「两栏指向同一目录」判为 false（传自己＝空转），
+   *      但「同目录下左选 a.txt、右选 b.txt」的比对完全有意义；
+   *   ③ 两侧都必须恰好 1 个：多选时的「批量两两比对」语义含糊（数量不等怎么办？），
+   *      不做猜测 —— 菜单项直接不出现。
+   */
+  get hasCompareFiles(): boolean {
+    return this.singleSelected && !!this.entry && !this.entry.isDirectory && this.peerSingleFileSelected
   }
 
   get hasInfoActions(): boolean {
@@ -558,6 +585,7 @@ export class SftpContextMenuComponent implements OnChanges, OnDestroy {
       case 'delete': return this.hasSelection
       case 'chmod': return this.hasRemoteChmod
       case 'details': return !!this.entry
+      case 'compareFiles': return this.hasCompareFiles
       case 'newFolder': return this.hasCreateActions
       case 'newFile': return this.hasCreateActions
       case 'refresh': return true

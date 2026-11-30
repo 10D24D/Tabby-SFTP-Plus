@@ -4,7 +4,10 @@
  * @创建人：DD1024z + Auto(未确认底层模型)
  * @创建时间：2026-07-07
  * @修改人：DD1024z + Deepseek-V4.1-Flash
- * @修改时间：2026-10-22 — PathFollowMode 新增第四档 'mirror'（两栏同步路径：一栏换目录另一栏跟随，仅两栏同为本地或同为远程时可用）。
+ * @修改时间：2026-11-24 — ★ 新增 `onChannelRecovered?()` 回调（用户要求「重启后继续传输任务」）：
+ *              心跳换会话前面板先落排队清单，自愈成功后回调让面板把未开始的排队条目重新入队；
+ *              否则一次静默自愈就把队列吃掉了（abortInFlightTransfers 清空内存队列）。
+ *              2026-10-22 — PathFollowMode 新增第四档 'mirror'（两栏同步路径：一栏换目录另一栏跟随，仅两栏同为本地或同为远程时可用）。
  *             2026-10-20 — 2026-10-19 全量审计 P2-20：去掉心跳恢复提示的硬编码英文兜底
  *              2026-10-20 全量审计：① 心跳恢复快照 sshAtOpen 并在会话被换掉时丢弃本次成果（防引用计数错配
  *                与死缓存）；② 静默重开的 10s 超时定时器持句柄，竞赛结束后 clearTimeout。
@@ -83,9 +86,22 @@ export interface ConnectionLifecycleCtx {
   isAlive?(): boolean
   /** ★ 2026-08-26 H10：心跳换会话前中止在途传输，避免幽灵写 */
   abortInFlightTransfers?(): void
+  /**
+   * ★ 2026-11-24（用户要求「重启后继续传输任务」）：心跳换会话**成功**后的回调。
+   *   abortInFlightTransfers 会清空内存队列（但面板已先落清单），本回调让面板把
+   *   「未开始」的排队任务重新入队 —— 否则一次静默自愈就把队列吃掉了。
+   */
+  onChannelRecovered?(): void
   /** ★ 2026-09-25 P0-3：是否存在在途传输。心跳判定「通道死亡」时据此放宽连续失败阈值，
    *  避免大流量下载/上传时探测请求排队超时被误判死亡 → 中断正在进行的传输。 */
   hasActiveTransfers?(): boolean
+  /**
+   * ★ 2026-11-24：断线自动重连开关（面板每次到期都重新读，设置页改完即时生效）。
+   *   缺省视为关闭——旧调用方（如其它面板/测试）不实现也不会被自动重连打扰。
+   */
+  autoReconnectEnabled?(): boolean
+  /** ★ 2026-11-24：自动重连间隔（毫秒）；缺省 5000，下限在消费端 clamp 到 1000ms */
+  autoReconnectIntervalMs?(): number
 }
 
 export class PanelConnectionLifecycle {
@@ -175,6 +191,14 @@ export class PanelConnectionLifecycle {
   /** 静默重建的有界等待（ms）：openFromSSHSession 自带 30s 超时，这里收紧，避免半开链路把一次刷新卡半分钟 */
   private static readonly SILENT_REOPEN_TIMEOUT_MS = 10_000
 
+  /**
+   * ★ 2026-11-24：自动重连定时器与尝试计数。
+   *   _autoReconnectAttempts 仅用于日志定位（用户反馈「一直重连不上」时能从日志看出跑了几轮）；
+   *   连续成功/用户手动重连后清零。
+   */
+  private _autoReconnectTimer: ReturnType<typeof setTimeout> | null = null
+  private _autoReconnectAttempts = 0
+
   constructor(private readonly ctx: ConnectionLifecycleCtx) {}
 
   private isAlive(): boolean {
@@ -192,6 +216,8 @@ export class PanelConnectionLifecycle {
    */
   markDestroyed(): void {
     this._destroyed = true
+    // ★ 2026-11-24：面板已销毁 → 不能再排自动重连
+    this._cancelAutoReconnect()
     this.stopHeartbeat()
     // 彻底销毁：清空所有「只对活着的面板有意义」的状态
     this._silentReopen = null
@@ -353,7 +379,72 @@ export class PanelConnectionLifecycle {
       this.stopHeartbeat()
       this.detectChanges()
       if (logMsg) log.info(logMsg)
+      // ★ 2026-11-24：意外断开 → 按配置调度自动重连（开着才排；用户主动 disconnect 不走本方法）
+      this._scheduleAutoReconnect()
     })
+  }
+
+  /**
+   * ★ 2026-11-24：断线自动重连调度。
+   *
+   * 触发点只有 handleSessionLost（意外断开）；以下情况都会调 _cancelAutoReconnect()：
+   *   用户主动断开（disconnect）、面板销毁（markDestroyed）、手动/自动重连成功。
+   *
+   * 每个间隔到期都**重新读一次配置**（用户可能在设置页刚把开关关掉），
+   * 默认 autoReconnect=false 时本方法零开销（不建定时器）。
+   */
+  private _scheduleAutoReconnect(): void {
+    const c = this.ctx
+    this._cancelAutoReconnect()
+    if (!this.isAlive()) return
+    if (!c.autoReconnectEnabled?.()) return
+    const raw = Number(c.autoReconnectIntervalMs?.() ?? 5000)
+    const interval = Math.max(1000, isFinite(raw) && raw > 0 ? raw : 5000)
+    this._autoReconnectTimer = setTimeout(() => {
+      this._autoReconnectTimer = null
+      void this._autoReconnectTick()
+    }, interval)
+  }
+
+  /**
+   * 自动重连的一轮：到期后校验仍需要重连 → 走 reconnect(silent=true) → 失败则排下一轮。
+   * 静默模式不弹「重连失败」通知（背景重试不该刷屏），手动重连仍保留原提示。
+   */
+  private async _autoReconnectTick(): Promise<void> {
+    const c = this.ctx
+    if (!this.isAlive()) return
+    // 到期时重读开关：用户中途关掉 → 立即停，不必再等下一轮
+    if (!c.autoReconnectEnabled?.()) {
+      log.info('[SFTP+] auto reconnect disabled, stop retrying')
+      this._autoReconnectAttempts = 0
+      return
+    }
+    // 已经连上/正在连：不叠加。connecting 期间反正会自己连，到期后再看
+    if (c.connected) { this._autoReconnectAttempts = 0; return }
+    if (c.connecting || c.reconnecting) { this._scheduleAutoReconnect(); return }
+    // 连 SSH 会话都没有（终端已关闭）：无法自愈，停掉等用户手动操作
+    if (!c.sshSession) {
+      log.info('[SFTP+] auto reconnect skipped: no SSH session')
+      this._autoReconnectAttempts = 0
+      return
+    }
+    this._autoReconnectAttempts++
+    log.info(`[SFTP+] auto reconnect attempt #${this._autoReconnectAttempts}`)
+    try {
+      await this.reconnect(true)
+    } catch { /* reconnect 内部已收尾 */ }
+    if (!this.isAlive()) return
+    if (c.connected) { this._autoReconnectAttempts = 0; return }
+    // 本轮失败 → 按同一间隔排下一轮（用户随时可关开关/手动重连）
+    this._scheduleAutoReconnect()
+  }
+
+  /** 取消自动重连定时器（幂等） */
+  private _cancelAutoReconnect(): void {
+    if (this._autoReconnectTimer !== null) {
+      clearTimeout(this._autoReconnectTimer)
+      this._autoReconnectTimer = null
+    }
   }
 
   private notifyConnectFailed(e: unknown): void {
@@ -431,6 +522,9 @@ export class PanelConnectionLifecycle {
       this._heartbeatChannelGen++
       c.connected = true
       this.startHeartbeat()
+      // ★ 2026-11-24：手动 connect 成功 → 停掉可能还在排的自动重连
+      this._cancelAutoReconnect()
+      this._autoReconnectAttempts = 0
       await this.applyInitialRemotePath()
       const ok = await c.refreshRemote()
       await this._fallbackInitialRemotePathIfInvalid(ok)
@@ -452,6 +546,9 @@ export class PanelConnectionLifecycle {
   disconnect(): void {
     const c = this.ctx
     c.connected = false
+    // ★ 2026-11-24：用户主动断开 → 不得再自动重连
+    this._cancelAutoReconnect()
+    this._autoReconnectAttempts = 0
     this.releaseSftp()
     c.clearRemoteListing()
     this.stopHeartbeat()
@@ -776,6 +873,9 @@ export class PanelConnectionLifecycle {
               } catch { /* ignore */ }
             }
             void c.refreshRemote()
+            // ★ 2026-11-24（用户要求）：自愈成功 → 把刚才被 abortInFlightTransfers 清掉的
+            //   排队任务重新入队（清单已在清空前落盘，读取即清空所以不会双份）
+            try { c.onChannelRecovered?.() } catch { /* ignore */ }
           })
         } catch (e) {
           log.error('Heartbeat recovery failed', e)
@@ -789,7 +889,14 @@ export class PanelConnectionLifecycle {
     }, 10000)
   }
 
-  async reconnect(): Promise<void> {
+  /**
+   * 重连。
+   *
+   * ★ 2026-11-24：新增 silent 参数——自动重连（见 _autoReconnectTick）传 true，
+   *   失败时不弹「重连失败 / 无终端」通知（背景重试不该刷屏），只留 log；
+   *   手动点「重连」仍为 false，保留原有用户提示。
+   */
+  async reconnect(silent = false): Promise<void> {
     const c = this.ctx
     if (c.reconnecting) return
     c.reconnecting = true
@@ -838,7 +945,9 @@ export class PanelConnectionLifecycle {
         c.connected = false
         this.releaseSftp()
         c.clearRemoteListing()
-        try { c.notifications?.error?.(c.getI18n().t('notify.reconnectNoTerminal'), '') } catch { /* ignore */ }
+        if (!silent) {
+          try { c.notifications?.error?.(c.getI18n().t('notify.reconnectNoTerminal'), '') } catch { /* ignore */ }
+        }
         return
       }
 
@@ -861,13 +970,16 @@ export class PanelConnectionLifecycle {
       await this._fallbackInitialRemotePathIfInvalid(ok)
       c.pushRemoteNav(c.remotePath)
       this.startHeartbeat()
+      // ★ 2026-11-24：连上了 → 自动重连停表，尝试计数清零
+      this._cancelAutoReconnect()
+      this._autoReconnectAttempts = 0
     } catch (e) {
       log.error('Reconnect failed', e)
       c.connected = false
       this.releaseSftp()
       this.stopHeartbeat()
       c.clearRemoteListing()
-      if (this.isAlive()) {
+      if (this.isAlive() && !silent) {
         try { c.notifications?.error?.(c.getI18n().t('notify.reconnectFailed'), '') } catch { /* ignore */ }
       }
     } finally {
