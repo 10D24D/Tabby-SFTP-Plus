@@ -955,6 +955,12 @@ msgstr "Tip: Control via file list header right-click menu"
 msgid "settings.hideNativeBtn"
 msgstr "Hide native SFTP button"
 
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Open panel in new tab by default"
 
@@ -2077,6 +2083,27 @@ msgstr "Panel opacity"
 msgid "settings.panelOpacityHint"
 msgstr "Adjust the overall panel opacity. Minimum 50 percent, fully transparent is not allowed"
 
+msgid "settings.transferProgressDisplay"
+msgstr "Transfer progress display"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Show bottom transfer progress panel by default"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Whether to show the 'In Progress' panel at the bottom (keeps the traditional experience when enabled)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Transfer log button status indicator"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Transfer log button pulses blue when tasks are running, highlights green for 3s after completion"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Auto-open transfer log on complete"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Automatically open the transfer log panel and scroll to the completed task when a transfer finishes"
+
 msgid "bookmark.resetSize"
 msgstr "Double-click to reset size"
 
@@ -2236,4 +2263,148 @@ msgstr "Column borders are hidden in grouped view; ungroup to enable them"
 
 msgid "notify.dragCanceled"
 msgstr "Drag cancelled; just release the mouse button"
+
+msgid "settings.changelog"
+msgstr "Changelog"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md not found."
+
+msgid "transfer.retry"
+msgstr "Retry"
+
+msgid "transfer.retryNoSession"
+msgstr "Not connected to the server, cannot retry"
+
+msgid "transfer.retryWrongProfile"
+msgstr "This record belongs to connection \"{name}\", retry in that connection's panel"
+
+msgid "transfer.totalSpeed"
+msgstr "Total speed"
+
+msgid "settings.autoReconnect"
+msgstr "Auto-reconnect on disconnect"
+
+msgid "settings.autoReconnectDesc"
+msgstr "After an unexpected disconnect, retry the connection at the configured interval. Manual disconnect, a successful reconnect, or closing the panel stops it."
+
+msgid "settings.reconnectInterval"
+msgstr "Reconnect interval (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Auto-retry on failure"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "How many times a single file transfer is retried after a failure (0 = no retry). A retry resumes from the breakpoint or restarts from the beginning."
+
+msgid "settings.trafficMode"
+msgstr "Bandwidth priority"
+
+msgid "settings.trafficModeDesc"
+msgstr "Transfers and folder browsing share one SFTP connection, so browsing can lag when a transfer saturates the link. Choose which side gets priority."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Transfers first"
+
+msgid "settings.trafficMode.browse"
+msgstr "Browsing first"
+
+msgid "settings.trafficMode.smart"
+msgstr "Smart"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "No transfer throttling; transfers run at full speed (the default before this option)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Adds a short pause between transfer chunks so browsing stays smooth; transfer speed drops slightly."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Yields only while you have browsed recently; full speed resumes after a few idle seconds."
+
+msgid "transfer.retriedOk"
+msgstr "Retried successfully"
+
+msgid "transfer.retryInFlight"
+msgstr "This file is already being transferred, please wait"
+
+msgid "transfer.retryStarted"
+msgstr "Retry started (attempt {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Auto-retried {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "The target file already exists. Overwrite and retry?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Target already exists — auto-resumed"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Resume queued transfers after restart"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "After a restart or reconnect, transfers that had not started yet are put back into the queue. Transfers that had already started are not resumed automatically."
+
+msgid "notify.queueRestored"
+msgstr "{n} queued transfer(s) restored"
+
+msgid "file.compareFiles"
+msgstr "Compare files"
+
+msgid "compare.title"
+msgstr "Compare files"
+
+msgid "compare.thisPane"
+msgstr "This pane"
+
+msgid "compare.peerPane"
+msgstr "Other pane"
+
+msgid "compare.size"
+msgstr "Size"
+
+msgid "compare.modified"
+msgstr "Modified"
+
+msgid "compare.computing"
+msgstr "Computing content digest…"
+
+msgid "compare.same"
+msgstr "Content is identical"
+
+msgid "compare.different"
+msgstr "Content differs"
+
+msgid "compare.differentBySize"
+msgstr "Content differs (size mismatch)"
+
+msgid "compare.sizeHint"
+msgstr "Sizes are {a} and {b}, so the contents cannot be the same. No digest was computed."
+
+msgid "compare.tooLarge"
+msgstr "File is larger than {size} MB; content was not compared"
+
+msgid "compare.tooLargeHint"
+msgstr "The per-file digest limit is {size} MB (adjustable in Settings). Only size and modified time were compared."
+
+msgid "compare.unavailable"
+msgstr "Cannot compare (digest unavailable)"
+
+msgid "compare.unavailableHint"
+msgstr "A content digest could not be computed for at least one side: the remote may lack sha1sum or openssl, execution permission, or the file could not be read."
+
+msgid "compare.sameHint"
+msgstr "Both sides have the same {algo} digest."
+
+msgid "compare.endpointUnavailable"
+msgstr "Endpoint not ready; cannot compare"
+
+msgid "transfer.deleteEntry"
+msgstr "Delete this entry"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Cannot delete while transfer is in progress"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Transfer record deleted"
 

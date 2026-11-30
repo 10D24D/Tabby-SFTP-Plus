@@ -854,6 +854,12 @@ msgstr "Tip: Ovládejte přes kontextové menu hlavičky seznamu souborů"
 msgid "settings.hideNativeBtn"
 msgstr "Skrýt nativní tlačítko SFTP"
 
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Otevřít panel v nové kartě jako výchozí"
 
@@ -2093,6 +2099,28 @@ msgstr "Průhlednost panelu"
 msgid "settings.panelOpacityHint"
 msgstr "Nastavte celkovou průhlednost panelu. Minimum je 50 procent, plně průhledné není povoleno"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Zobrazení průběhu přenosu"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Ve výchozím nastavení zobrazit spodní panel průběhu přenosu"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Zda zobrazovat dole panel „Probíhá“ (po zapnutí zachová tradiční prostředí)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Indikátor stavu tlačítka historie přenosů"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Tlačítko historie přenosů pulsuje modře, když úlohy běží, a po dokončení se na 3 s rozsvítí zeleně"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Automaticky otevřít historii přenosů po dokončení"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Po dokončení přenosu automaticky otevře panel historie přenosů a posune se na dokončenou úlohu"
+
 msgid "bookmark.resetSize"
 msgstr "Dvojklikem obnovíte výchozí velikost"
 
@@ -2252,4 +2280,148 @@ msgstr "V seskupeném zobrazení se sloupce nezobrazují; zrušte seskupení pro
 
 msgid "notify.dragCanceled"
 msgstr "Přetahování zrušeno; stačí uvolnit tlačítko myši"
+
+msgid "settings.changelog"
+msgstr "Seznam změn"
+
+msgid "settings.changelogNotFound"
+msgstr "Soubor CHANGELOG.md nebyl nalezen."
+
+msgid "transfer.retry"
+msgstr "Zkusit znovu"
+
+msgid "transfer.retryNoSession"
+msgstr "Nepřipojeno k serveru, nelze zkusit znovu"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Tento záznam patří k připojení „{name}“, zkuste to znovu v panelu tohoto připojení"
+
+msgid "transfer.totalSpeed"
+msgstr "Celková rychlost"
+
+msgid "settings.autoReconnect"
+msgstr "Automatické opětovné připojení"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Po neočekávaném odpojení zkusí znovu připojit ve zvoleném intervalu. Ruční odpojení, úspěšné připojení nebo zavření panelu ho zastaví."
+
+msgid "settings.reconnectInterval"
+msgstr "Interval opětovného připojení (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Automatické opakování při selhání"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Kolikrát se má jeden přenos souboru automaticky zopakovat po selhání (0 = neopakovat). Opakování naváže od místa přerušení nebo začne znovu."
+
+msgid "settings.trafficMode"
+msgstr "Priorita šířky pásma"
+
+msgid "settings.trafficModeDesc"
+msgstr "Přenosy a procházení složek sdílejí jedno SFTP připojení, takže při vytíženém přenosu může procházení váznout. Zvolte, kdo má mít přednost."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Přednost přenosům"
+
+msgid "settings.trafficMode.browse"
+msgstr "Přednost procházení"
+
+msgid "settings.trafficMode.smart"
+msgstr "Chytré"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Bez omezení rychlosti přenosu; přenosy běží plnou rychlostí (výchozí chování před touto volbou)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Mezi bloky přenosu přidá malou pauzu, aby procházení zůstalo plynulé; rychlost přenosu mírně klesne."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Ustoupí jen tehdy, když jste nedávno procházeli; plná rychlost se obnoví po několika sekundách nečinnosti."
+
+msgid "transfer.retriedOk"
+msgstr "Opakování úspěšné"
+
+msgid "transfer.retryInFlight"
+msgstr "Tento soubor se již přenáší, počkejte prosím"
+
+msgid "transfer.retryStarted"
+msgstr "Opakování zahájeno (pokus {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Automatický pokus {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Cílový soubor už existuje. Přepsat a zkusit znovu?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Cíl existuje — automaticky pokračováno"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Pokračovat po restartu"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Po restartu nebo opětovném připojení se přenosy, které ještě nezačaly, vrátí do fronty. Již zahájené přenosy se automaticky neobnovují."
+
+msgid "notify.queueRestored"
+msgstr "Obnoveno čekajících přenosů: {n}"
+
+msgid "file.compareFiles"
+msgstr "Porovnat soubory"
+
+msgid "compare.title"
+msgstr "Porovnat soubory"
+
+msgid "compare.thisPane"
+msgstr "Tento panel"
+
+msgid "compare.peerPane"
+msgstr "Druhý panel"
+
+msgid "compare.size"
+msgstr "Velikost"
+
+msgid "compare.modified"
+msgstr "Změněno"
+
+msgid "compare.computing"
+msgstr "Počítám obsahový otisk…"
+
+msgid "compare.same"
+msgstr "Obsah je shodný"
+
+msgid "compare.different"
+msgstr "Obsah se liší"
+
+msgid "compare.differentBySize"
+msgstr "Obsah se liší (velikosti nesouhlasí)"
+
+msgid "compare.sizeHint"
+msgstr "Velikosti jsou {a} a {b}, obsah tedy nemůže být stejný. Otisk nebyl počítán."
+
+msgid "compare.tooLarge"
+msgstr "Soubor je větší než {size} MB; obsah nebyl porovnán"
+
+msgid "compare.tooLargeHint"
+msgstr "Limit otisku na soubor je {size} MB (lze změnit v Nastavení). Porovnána byla pouze velikost a čas změny."
+
+msgid "compare.unavailable"
+msgstr "Nelze porovnat (otisk není k dispozici)"
+
+msgid "compare.unavailableHint"
+msgstr "Alespoň u jedné strany nelze otisk vypočítat: na vzdálené straně může chybět sha1sum nebo openssl, chybí oprávnění ke spuštění, nebo soubor nelze přečíst."
+
+msgid "compare.sameHint"
+msgstr "Obě strany mají stejný otisk {algo}."
+
+msgid "compare.endpointUnavailable"
+msgstr "Koncový bod není připraven; nelze porovnat"
+
+msgid "transfer.deleteEntry"
+msgstr "Smazat tento záznam"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Během přenosu nelze smazat"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Záznam přenosu smazán"
 

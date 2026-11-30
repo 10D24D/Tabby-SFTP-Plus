@@ -214,6 +214,8 @@ msgstr "Fjärr"
 msgid "pane.path"
 msgstr "Sökväg"
 msgid "pane.up"
+msgstr "Upp"
+
 msgid "pane.editPath"
 msgstr "Redigera sökväg"
 
@@ -229,7 +231,6 @@ msgstr "{n} till visas inte"
 msgid "pane.sepMenuTitle"
 msgstr "Visa undermappar i den här mappen"
 
-msgstr "Upp"
 msgid "pane.home"
 msgstr "Hem"
 msgid "pane.go"
@@ -253,6 +254,8 @@ msgstr "Visa kant"
 msgid "view.zebra"
 msgstr "Visa zebraränder"
 msgid "pane.hideHidden"
+msgstr "Dölj dolda filer"
+
 msgid "view.fullRowSelection"
 msgstr "Markera hela raden"
 
@@ -268,7 +271,6 @@ msgstr "Följer „Markera hela raden" tills du ändrar manuellt; därefter beh�
 msgid "view.headerBorderFollow"
 msgstr "Följ „Markera hela raden" igen"
 
-msgstr "Dölj dolda filer"
 msgid "pane.sortByName"
 msgstr "Sortera efter namn"
 msgid "pane.sortBySize"
@@ -633,6 +635,8 @@ msgstr "Enkel panel"
 msgid "settings.layoutSingleSub"
 msgstr "Endast fjärrpanel"
 msgid "settings.toolbarLayout"
+msgstr "Anpassa verktygsfält"
+
 msgid "settings.layoutDefaultHint"
 msgstr "Det här är standardlayouten. Layouter som växlas i panelens verktygsfält gäller bara den aktuella fliken."
 
@@ -642,7 +646,6 @@ msgstr "Rensa layout för {count} flik(ar)"
 msgid "settings.layoutCleared"
 msgstr "Egen layout för {count} flik(ar) har rensats; de följer nu standarden."
 
-msgstr "Anpassa verktygsfält"
 msgid "settings.customToolbar"
 msgstr "Anpassa verktygsfält"
 msgid "settings.toolbarLayoutHint"
@@ -677,6 +680,12 @@ msgid "settings.tableStyleHint"
 msgstr "Tips: Styr via högerklick på fil listans rubrik"
 msgid "settings.hideNativeBtn"
 msgstr "Dölj inbyggd SFTP-knapp"
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Öppna panelen i ny flik som standard"
 msgid "settings.singleWorkspaceInstance"
@@ -1890,6 +1899,28 @@ msgstr "Panelens opacitet"
 msgid "settings.panelOpacityHint"
 msgstr "Justera panelens totala opacitet. Minst 50 procent, helt genomskinlig tillåts inte"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Visning av överföringsförlopp"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Visa panelen för överföringsförlopp längst ned som standard"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Om panelen ”Pågår” ska visas längst ned (behåller den traditionella upplevelsen när den är aktiverad)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Statusindikator för överföringshistorik-knappen"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Överföringshistorik-knappen pulserar blått när uppgifter körs och lyser grönt i 3 s efter slutförande"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Öppna överföringshistorik automatiskt vid slutförande"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Öppnar automatiskt panelen för överföringshistorik och rullar till den slutförda uppgiften när en överföring är klar"
+
 msgid "bookmark.resetSize"
 msgstr "Dubbelklicka för att återställa storleken"
 
@@ -2049,4 +2080,148 @@ msgstr "Kolumnkanter visas inte i grupperad vy; avgruppera för att aktivera dem
 
 msgid "notify.dragCanceled"
 msgstr "Draget avbröts; släpp bara musknappen"
+
+msgid "settings.changelog"
+msgstr "Ändringslogg"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md hittades inte."
+
+msgid "transfer.retry"
+msgstr "Försök igen"
+
+msgid "transfer.retryNoSession"
+msgstr "Inte ansluten till servern, kan inte försöka igen"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Den här posten tillhör anslutningen \"{name}\", försök igen i panelen för den anslutningen"
+
+msgid "transfer.totalSpeed"
+msgstr "Total hastighet"
+
+msgid "settings.autoReconnect"
+msgstr "Automatisk återanslutning"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Efter en oväntad frånkoppling försöker den återansluta med det valda intervallet. Manuell frånkoppling, lyckad återanslutning eller att panelen stängs stoppar det."
+
+msgid "settings.reconnectInterval"
+msgstr "Återanslutningsintervall (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Automatiskt nytt försök vid fel"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Hur många gånger en enskild filöverföring görs om automatiskt efter ett fel (0 = inget nytt försök). Försöket fortsätter från avbrottspunkten eller börjar om från början."
+
+msgid "settings.trafficMode"
+msgstr "Bandbreddsprioritet"
+
+msgid "settings.trafficModeDesc"
+msgstr "Överföringar och mappbläddring delar en SFTP-anslutning, så bläddringen kan hacka när en överföring mättar länken. Välj vad som ska prioriteras."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Överföringar först"
+
+msgid "settings.trafficMode.browse"
+msgstr "Bläddring först"
+
+msgid "settings.trafficMode.smart"
+msgstr "Smart"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Ingen begränsning av överföringshastigheten; överföringar går i full hastighet (standard före det här alternativet)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Lägger in en kort paus mellan överföringsblock så att bläddringen flyter på; överföringshastigheten sjunker något."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Vikar bara medan du nyligen bläddrat; full hastighet återgår efter några sekunders inaktivitet."
+
+msgid "transfer.retriedOk"
+msgstr "Försökte igen"
+
+msgid "transfer.retryInFlight"
+msgstr "Den här filen överförs redan, vänta"
+
+msgid "transfer.retryStarted"
+msgstr "Nytt försök startat (försök {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Automatiskt försök {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Målfilen finns redan. Skriv över och försök igen?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Målet finns redan — automatiskt återupptaget"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Fortsätt efter omstart"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Efter en omstart eller återanslutning läggs överföringar som ännu inte startat tillbaka i kön. Redan startade överföringar återupptas inte automatiskt."
+
+msgid "notify.queueRestored"
+msgstr "{n} väntande överföringar återställda"
+
+msgid "file.compareFiles"
+msgstr "Jämför filer"
+
+msgid "compare.title"
+msgstr "Jämför filer"
+
+msgid "compare.thisPane"
+msgstr "Denna panel"
+
+msgid "compare.peerPane"
+msgstr "Andra panelen"
+
+msgid "compare.size"
+msgstr "Storlek"
+
+msgid "compare.modified"
+msgstr "Ändrad"
+
+msgid "compare.computing"
+msgstr "Beräknar innehållsdigest…"
+
+msgid "compare.same"
+msgstr "Innehållet är identiskt"
+
+msgid "compare.different"
+msgstr "Innehållet skiljer sig"
+
+msgid "compare.differentBySize"
+msgstr "Innehållet skiljer sig (storlekarna stämmer inte)"
+
+msgid "compare.sizeHint"
+msgstr "Storlekarna är {a} och {b}, så innehållet kan inte vara lika. Ingen digest beräknades."
+
+msgid "compare.tooLarge"
+msgstr "Filen är större än {size} MB; innehållet jämfördes inte"
+
+msgid "compare.tooLargeHint"
+msgstr "Gränsen för digest per fil är {size} MB (kan ändras i Inställningar). Endast storlek och ändringstid jämfördes."
+
+msgid "compare.unavailable"
+msgstr "Kan inte jämföra (digest ej tillgänglig)"
+
+msgid "compare.unavailableHint"
+msgstr "En innehållsdigest kunde inte beräknas för minst en sida: fjärrsidan saknar kanske sha1sum eller openssl, körbehörighet, eller så kunde filen inte läsas."
+
+msgid "compare.sameHint"
+msgstr "Båda sidorna har samma {algo}-digest."
+
+msgid "compare.endpointUnavailable"
+msgstr "Slutpunkten är inte redo; kan inte jämföra"
+
+msgid "transfer.deleteEntry"
+msgstr "Ta bort denna post"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Kan inte tas bort under överföring"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Överföringspost borttagen"
 

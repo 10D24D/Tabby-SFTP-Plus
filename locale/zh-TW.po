@@ -903,6 +903,12 @@ msgstr "提示：可在檔案列表的表頭右鍵選單中控制"
 msgid "settings.hideNativeBtn"
 msgstr "隱藏原生 SFTP 按鈕"
 
+msgid "settings.hideToolbarButton"
+msgstr "隱藏 SFTP+ 工具列按鈕"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "開啟後仍可用快捷鍵開啟面板；本機終端命令列上方的空白行也會一併移除。"
+
 msgid "settings.openInNewTab"
 msgstr "預設新標籤頁開啟面板"
 
@@ -2073,6 +2079,28 @@ msgstr "面板透明度"
 msgid "settings.panelOpacityHint"
 msgstr "調整面板整體透明度；最低 50%，不允許全透明"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "傳輸進度顯示"
+
+msgid "settings.showTransferProgressBar"
+msgstr "預設顯示底部傳輸進度面板"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "是否在底部顯示「傳輸中」面板（開啟後與傳統體驗一致）"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "傳輸記錄按鈕狀態指示"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "傳輸記錄按鈕在有任務時藍色呼吸閃爍，完成後綠色高亮 3 秒"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "完成後自動開啟傳輸記錄"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "傳輸任務完成後自動開啟傳輸記錄面板並捲動到剛完成的任務"
+
 msgid "bookmark.resetSize"
 msgstr "雙擊還原預設大小"
 
@@ -2232,4 +2260,148 @@ msgstr "分組檢視下不顯示欄框，取消分組後可開啟"
 
 msgid "notify.dragCanceled"
 msgstr "已取消拖曳，放開滑鼠即可"
+
+msgid "settings.changelog"
+msgstr "更新日誌"
+
+msgid "settings.changelogNotFound"
+msgstr "未找到 CHANGELOG.md 檔案。"
+
+msgid "transfer.retry"
+msgstr "重試"
+
+msgid "transfer.retryNoSession"
+msgstr "目前未連接到伺服器，無法重試"
+
+msgid "transfer.retryWrongProfile"
+msgstr "該記錄屬於連線「{name}」，請在該連線的面板中重試"
+
+msgid "transfer.totalSpeed"
+msgstr "合計速度"
+
+msgid "settings.autoReconnect"
+msgstr "斷線自動重新連線"
+
+msgid "settings.autoReconnectDesc"
+msgstr "意外斷線後，依設定間隔自動嘗試重新連線；主動斷線、重新連線成功或關閉面板都會停止。"
+
+msgid "settings.reconnectInterval"
+msgstr "重新連線間隔（秒）"
+
+msgid "settings.transferAutoRetry"
+msgstr "失敗自動重試次數"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "單一檔案傳輸失敗後自動重試的次數（0 = 不重試）；重試會從中斷點續傳或從頭重傳。"
+
+msgid "settings.trafficMode"
+msgstr "頻寬優先順序"
+
+msgid "settings.trafficModeDesc"
+msgstr "傳輸與目錄瀏覽共用同一條 SFTP 連線，傳輸佔滿頻寬時瀏覽會變慢；這裡決定優先保障哪一方。"
+
+msgid "settings.trafficMode.transfer"
+msgstr "傳輸優先"
+
+msgid "settings.trafficMode.browse"
+msgstr "瀏覽優先"
+
+msgid "settings.trafficMode.smart"
+msgstr "智慧"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "不限制傳輸速率，傳輸最快（升級前的預設行為）。"
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "傳輸分塊之間留出間隔，瀏覽目錄更順暢，傳輸速度會略微下降。"
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "僅在最近瀏覽過目錄時自動讓路，閒置幾秒後恢復全速傳輸。"
+
+msgid "transfer.retriedOk"
+msgstr "已重試成功"
+
+msgid "transfer.retryInFlight"
+msgstr "該檔案正在傳輸中，請稍候"
+
+msgid "transfer.retryStarted"
+msgstr "已重新發起重試（第 {count} 次）：{name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "自動重試 {count}/{limit} 次"
+
+msgid "transfer.retryConflictAsk"
+msgstr "目標路徑已有同名檔案，是否覆寫並重試？"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ 目標已存在，已自動續傳"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "重新啟動後繼續傳輸任務"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "重新啟動 Tabby 或重新連線後，把上次還沒開始傳輸（仍在佇列）的任務重新加入佇列；已經開始傳輸的任務不會自動續傳。"
+
+msgid "notify.queueRestored"
+msgstr "已恢復 {n} 個排隊傳輸任務"
+
+msgid "file.compareFiles"
+msgstr "比對檔案"
+
+msgid "compare.title"
+msgstr "比對檔案"
+
+msgid "compare.thisPane"
+msgstr "目前欄"
+
+msgid "compare.peerPane"
+msgstr "另一欄"
+
+msgid "compare.size"
+msgstr "大小"
+
+msgid "compare.modified"
+msgstr "修改時間"
+
+msgid "compare.computing"
+msgstr "正在計算內容摘要…"
+
+msgid "compare.same"
+msgstr "內容相同"
+
+msgid "compare.different"
+msgstr "內容不同"
+
+msgid "compare.differentBySize"
+msgstr "內容不同（大小不一致）"
+
+msgid "compare.sizeHint"
+msgstr "大小分別為 {a} 與 {b}，內容必然不同，未計算摘要。"
+
+msgid "compare.tooLarge"
+msgstr "檔案超過 {size} MB，未做內容比對"
+
+msgid "compare.tooLargeHint"
+msgstr "單檔摘要上限為 {size} MB（可在設定中調整），本次僅比較了大小與修改時間。"
+
+msgid "compare.unavailable"
+msgstr "無法比對（摘要不可用）"
+
+msgid "compare.unavailableHint"
+msgstr "至少一側無法計算內容摘要：遠端可能缺少 sha1sum 或 openssl 指令、沒有執行權限，或檔案讀取失敗。"
+
+msgid "compare.sameHint"
+msgstr "兩側 {algo} 摘要一致。"
+
+msgid "compare.endpointUnavailable"
+msgstr "端點未就緒，無法比對"
+
+msgid "transfer.deleteEntry"
+msgstr "刪除此筆記錄"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "傳輸進行中，無法刪除"
+
+msgid "transfer.deleteEntryDone"
+msgstr "已刪除該筆傳輸記錄"
 

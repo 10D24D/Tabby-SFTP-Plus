@@ -853,6 +853,12 @@ msgstr "팁: 파일 목록 헤더 우클릭 메뉴에서 제어"
 msgid "settings.hideNativeBtn"
 msgstr "네이티브 SFTP 버 숨기기"
 
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "기본적으로 새 탭에서 패널 열기"
 
@@ -2104,6 +2110,28 @@ msgstr "패널 불투명도"
 msgid "settings.panelOpacityHint"
 msgstr "패널 전체 불투명도를 조정합니다. 최소 50 퍼센트이며 완전 투명은 허용되지 않습니다"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "전송 진행률 표시"
+
+msgid "settings.showTransferProgressBar"
+msgstr "하단 전송 진행률 패널을 기본으로 표시"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "하단에 '진행 중' 패널을 표시할지 여부 (활성화하면 기존 환경 유지)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "전송 기록 버튼 상태 표시기"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "작업 실행 중에는 전송 기록 버튼이 파란색으로 점멸하고, 완료 후 3초 동안 초록색으로 강조됩니다"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "완료 시 전송 기록 자동 열기"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "전송이 완료되면 전송 기록 패널을 자동으로 열고 완료된 작업으로 스크롤합니다"
+
 msgid "bookmark.resetSize"
 msgstr "두 번 클릭하여 기본 크기로 재설정"
 
@@ -2263,4 +2291,148 @@ msgstr "그룹 보기에서는 열 테두리가 표시되지 않습니다. 그�
 
 msgid "notify.dragCanceled"
 msgstr "드래그가 취소되었습니다. 마우스 버튼을 놓으면 됩니다"
+
+msgid "settings.changelog"
+msgstr "변경 로그"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md를 찾을 수 없습니다."
+
+msgid "transfer.retry"
+msgstr "다시 시도"
+
+msgid "transfer.retryNoSession"
+msgstr "서버에 연결되어 있지 않아 다시 시도할 수 없습니다"
+
+msgid "transfer.retryWrongProfile"
+msgstr "이 기록은 연결 \"{name}\"에 속합니다. 해당 연결의 패널에서 다시 시도하세요"
+
+msgid "transfer.totalSpeed"
+msgstr "총 속도"
+
+msgid "settings.autoReconnect"
+msgstr "연결 끊김 시 자동 재연결"
+
+msgid "settings.autoReconnectDesc"
+msgstr "예기치 않게 연결이 끊기면 설정한 간격으로 재연결을 시도합니다. 수동 연결 해제, 재연결 성공, 패널 닫기 시 중단됩니다."
+
+msgid "settings.reconnectInterval"
+msgstr "재연결 간격(초)"
+
+msgid "settings.transferAutoRetry"
+msgstr "실패 시 자동 재시도 횟수"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "단일 파일 전송이 실패한 뒤 자동으로 재시도할 횟수입니다(0 = 재시도 안 함). 재시도는 중단 지점부터 이어지거나 처음부터 다시 시작합니다."
+
+msgid "settings.trafficMode"
+msgstr "대역폭 우선순위"
+
+msgid "settings.trafficModeDesc"
+msgstr "전송과 폴더 탐색은 같은 SFTP 연결을 공유하므로 전송이 회선을 가득 채우면 탐색이 느려질 수 있습니다. 어느 쪽을 우선할지 선택하세요."
+
+msgid "settings.trafficMode.transfer"
+msgstr "전송 우선"
+
+msgid "settings.trafficMode.browse"
+msgstr "탐색 우선"
+
+msgid "settings.trafficMode.smart"
+msgstr "스마트"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "전송 속도를 제한하지 않습니다. 전송이 최고 속도로 동작합니다(이 옵션 이전의 기본 동작)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "전송 블록 사이에 짧은 간격을 두어 폴더 탐색을 부드럽게 유지합니다. 전송 속도는 약간 낮아집니다."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "최근에 탐색한 동안에만 양보하고, 몇 초간 조작이 없으면 최고 속도로 돌아갑니다."
+
+msgid "transfer.retriedOk"
+msgstr "재시도 성공"
+
+msgid "transfer.retryInFlight"
+msgstr "이 파일은 이미 전송 중입니다. 잠시만 기다려 주세요"
+
+msgid "transfer.retryStarted"
+msgstr "재시도 시작됨 ({count}회차): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "자동 재시도 {count}/{limit}회"
+
+msgid "transfer.retryConflictAsk"
+msgstr "대상 파일이 이미 있습니다. 덮어쓰고 다시 시도할까요?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ 대상 파일이 이미 있음 — 자동으로 이어서 전송"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "재시작 후 대기열 이어서"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "재시작하거나 다시 연결하면 아직 시작하지 않은 전송이 대기열에 다시 추가됩니다. 이미 시작된 전송은 자동으로 이어지지 않습니다."
+
+msgid "notify.queueRestored"
+msgstr "대기 중인 전송 {n}개를 복원했습니다"
+
+msgid "file.compareFiles"
+msgstr "파일 비교"
+
+msgid "compare.title"
+msgstr "파일 비교"
+
+msgid "compare.thisPane"
+msgstr "이 패널"
+
+msgid "compare.peerPane"
+msgstr "다른 패널"
+
+msgid "compare.size"
+msgstr "크기"
+
+msgid "compare.modified"
+msgstr "수정됨"
+
+msgid "compare.computing"
+msgstr "콘텐츠 다이제스트 계산 중…"
+
+msgid "compare.same"
+msgstr "내용이 동일합니다"
+
+msgid "compare.different"
+msgstr "내용이 다릅니다"
+
+msgid "compare.differentBySize"
+msgstr "내용이 다릅니다 (크기 불일치)"
+
+msgid "compare.sizeHint"
+msgstr "크기가 {a}과(와) {b}로 달라 내용이 같을 수 없습니다. 다이제스트는 계산하지 않았습니다."
+
+msgid "compare.tooLarge"
+msgstr "파일이 {size} MB를 초과하여 내용을 비교하지 않았습니다"
+
+msgid "compare.tooLargeHint"
+msgstr "파일당 다이제스트 한도는 {size} MB입니다(설정에서 변경 가능). 이번에는 크기와 수정 시간만 비교했습니다."
+
+msgid "compare.unavailable"
+msgstr "비교할 수 없습니다 (다이제스트를 사용할 수 없음)"
+
+msgid "compare.unavailableHint"
+msgstr "최소 한쪽의 콘텐츠 다이제스트를 계산할 수 없습니다. 원격에 sha1sum 또는 openssl이 없거나, 실행 권한이 없거나, 파일을 읽을 수 없을 수 있습니다."
+
+msgid "compare.sameHint"
+msgstr "양쪽의 {algo} 다이제스트가 동일합니다."
+
+msgid "compare.endpointUnavailable"
+msgstr "엔드포인트가 준비되지 않아 비교할 수 없습니다"
+
+msgid "transfer.deleteEntry"
+msgstr "이 기록 삭제"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "전송 중에는 삭제할 수 없습니다"
+
+msgid "transfer.deleteEntryDone"
+msgstr "전송 기록을 삭제했습니다"
 

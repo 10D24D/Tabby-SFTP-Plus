@@ -214,6 +214,8 @@ msgstr "Udaljeno"
 msgid "pane.path"
 msgstr "Putanja"
 msgid "pane.up"
+msgstr "Gore"
+
 msgid "pane.editPath"
 msgstr "Uredi putanju"
 
@@ -229,7 +231,6 @@ msgstr "Još {n} nije prikazano"
 msgid "pane.sepMenuTitle"
 msgstr "Prikaži podmape ove mape"
 
-msgstr "Gore"
 msgid "pane.home"
 msgstr "Početna"
 msgid "pane.go"
@@ -253,6 +254,8 @@ msgstr "Prikaži rub"
 msgid "view.zebra"
 msgstr "Prikaži zebra trake"
 msgid "pane.hideHidden"
+msgstr "Sakrij skrivene datoteke"
+
 msgid "view.fullRowSelection"
 msgstr "Odabir cijelog retka"
 
@@ -268,7 +271,6 @@ msgstr "Prati „Odabir cijelog retka" dok ga ručno ne promijenite; zatim se va
 msgid "view.headerBorderFollow"
 msgstr "Ponovno prati „Odabir cijelog retka""
 
-msgstr "Sakrij skrivene datoteke"
 msgid "pane.sortByName"
 msgstr "Razvrstaj po nazivu"
 msgid "pane.sortBySize"
@@ -633,6 +635,8 @@ msgstr "Jedan panel"
 msgid "settings.layoutSingleSub"
 msgstr "Samo udaljeni panel"
 msgid "settings.toolbarLayout"
+msgstr "Prilagodi alatnu traku"
+
 msgid "settings.layoutDefaultHint"
 msgstr "Ovo je zadani raspored. Rasporedi promijenjeni na alatnoj traci ploče vrijede samo za trenutačnu karticu."
 
@@ -642,7 +646,6 @@ msgstr "Očisti raspored za {count} karticu/e"
 msgid "settings.layoutCleared"
 msgstr "Očišćen je vlastiti raspored za {count} karticu/e; sada slijede zadani."
 
-msgstr "Prilagodi alatnu traku"
 msgid "settings.customToolbar"
 msgstr "Prilagodi alatnu traku"
 msgid "settings.toolbarLayoutHint"
@@ -677,6 +680,12 @@ msgid "settings.tableStyleHint"
 msgstr "Savjet: upravljajte preko desnog klika na zaglavlje popisa datoteka"
 msgid "settings.hideNativeBtn"
 msgstr "Sakrij izvorni SFTP gumb"
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Otvori panel u novoj kartici prema zadanim"
 msgid "settings.singleWorkspaceInstance"
@@ -1891,6 +1900,28 @@ msgstr "Prozirnost panela"
 msgid "settings.panelOpacityHint"
 msgstr "Prilagodite ukupnu prozirnost panela. Najmanje 50 posto, potpuno prozirno nije dopušteno"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Prikaz napretka prijenosa"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Prema zadanim postavkama prikaži donju ploču napretka prijenosa"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Treba li prikazati ploču „U tijeku“ na dnu (zadržava tradicionalno iskustvo kad je omogućeno)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Indikator stanja gumba povijesti prijenosa"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Gumb povijesti prijenosa pulsira plavo dok zadaci rade i svijetli zeleno 3 s nakon završetka"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Automatski otvori povijest prijenosa po završetku"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Automatski otvara ploču povijesti prijenosa i pomiče se na dovršeni zadatak kad se prijenos završi"
+
 msgid "bookmark.resetSize"
 msgstr "Dvoklik za vraćanje zadane veličine"
 
@@ -2050,4 +2081,148 @@ msgstr "Obrubi stupaca skriveni su u grupiranom prikazu; poništite grupiranje d
 
 msgid "notify.dragCanceled"
 msgstr "Povlačenje je otkazano; samo otpustite tipku miša"
+
+msgid "settings.changelog"
+msgstr "Popis promjena"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md nije pronađen."
+
+msgid "transfer.retry"
+msgstr "Pokušaj ponovo"
+
+msgid "transfer.retryNoSession"
+msgstr "Nije povezano s poslužiteljem, nije moguće ponoviti"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Ovaj zapis pripada vezi \"{name}\", pokušajte ponovno na ploči te veze"
+
+msgid "transfer.totalSpeed"
+msgstr "Ukupna brzina"
+
+msgid "settings.autoReconnect"
+msgstr "Automatsko ponovno povezivanje"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Nakon neočekivanog prekida pokušava ponovno povezivanje u zadanom intervalu. Ručni prekid, uspješno povezivanje ili zatvaranje panela to zaustavljaju."
+
+msgid "settings.reconnectInterval"
+msgstr "Interval ponovnog povezivanja (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Automatsko ponavljanje pri grešci"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Koliko se puta prijenos datoteke automatski ponavlja nakon greške (0 = bez ponavljanja). Ponavljanje nastavlja od mjesta prekida ili počinje iznova."
+
+msgid "settings.trafficMode"
+msgstr "Prioritet propusnosti"
+
+msgid "settings.trafficModeDesc"
+msgstr "Prijenosi i pregledavanje mapa dijele istu SFTP vezu, pa pregledavanje može usporiti kad prijenos zasiti vezu. Odaberite kome dati prednost."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Prijenosi prvo"
+
+msgid "settings.trafficMode.browse"
+msgstr "Pregledavanje prvo"
+
+msgid "settings.trafficMode.smart"
+msgstr "Pametno"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Bez ograničenja brzine prijenosa; prijenosi idu punom brzinom (zadano prije ove mogućnosti)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Dodaje kratku pauzu između blokova prijenosa kako bi pregledavanje ostalo glatko; brzina prijenosa lagano pada."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Ustupa samo dok ste nedavno pregledavali; puna brzina vraća se nakon nekoliko sekundi mirovanja."
+
+msgid "transfer.retriedOk"
+msgstr "Uspješno ponovno pokušano"
+
+msgid "transfer.retryInFlight"
+msgstr "Ova se datoteka već prenosi, pričekajte"
+
+msgid "transfer.retryStarted"
+msgstr "Ponovni pokušaj pokrenut (pokušaj {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Automatski pokušaj {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Ciljna datoteka već postoji. Prepisati i pokušati ponovno?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Cilj postoji — automatski nastavljeno"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Nastavi nakon ponovnog pokretanja"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Nakon ponovnog pokretanja ili povezivanja, prijenosi koji još nisu započeli vraćaju se u red čekanja. Već započeti prijenosi ne nastavljaju se automatski."
+
+msgid "notify.queueRestored"
+msgstr "Obnovljeno prijenosa na čekanju: {n}"
+
+msgid "file.compareFiles"
+msgstr "Usporedi datoteke"
+
+msgid "compare.title"
+msgstr "Usporedi datoteke"
+
+msgid "compare.thisPane"
+msgstr "Ovaj panel"
+
+msgid "compare.peerPane"
+msgstr "Drugi panel"
+
+msgid "compare.size"
+msgstr "Veličina"
+
+msgid "compare.modified"
+msgstr "Izmijenjeno"
+
+msgid "compare.computing"
+msgstr "Izračunavam sažetak sadržaja…"
+
+msgid "compare.same"
+msgstr "Sadržaj je identičan"
+
+msgid "compare.different"
+msgstr "Sadržaj se razlikuje"
+
+msgid "compare.differentBySize"
+msgstr "Sadržaj se razlikuje (veličine se ne podudaraju)"
+
+msgid "compare.sizeHint"
+msgstr "Veličine su {a} i {b}, pa sadržaj ne može biti isti. Sažetak nije izračunat."
+
+msgid "compare.tooLarge"
+msgstr "Datoteka je veća od {size} MB; sadržaj nije uspoređen"
+
+msgid "compare.tooLargeHint"
+msgstr "Ograničenje sažetka po datoteci je {size} MB (može se promijeniti u Postavkama). Uspoređene su samo veličina i vrijeme izmjene."
+
+msgid "compare.unavailable"
+msgstr "Nije moguće usporediti (sažetak nije dostupan)"
+
+msgid "compare.unavailableHint"
+msgstr "Za barem jednu stranu nije bilo moguće izračunati sažetak sadržaja: udaljena strana možda nema sha1sum ili openssl, dopuštenje za izvršavanje ili datoteku nije bilo moguće pročitati."
+
+msgid "compare.sameHint"
+msgstr "Obje strane imaju isti {algo} sažetak."
+
+msgid "compare.endpointUnavailable"
+msgstr "Krajnja točka nije spremna; nije moguće usporediti"
+
+msgid "transfer.deleteEntry"
+msgstr "Izbriši ovaj zapis"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Nije moguće izbrisati tijekom prijenosa"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Zapis prijenosa izbrisan"
 

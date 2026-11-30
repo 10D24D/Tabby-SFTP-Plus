@@ -856,6 +856,12 @@ msgstr "Wskazówka: Kontroluj przez menu prawego przycisku myszy nagłówka list
 msgid "settings.hideNativeBtn"
 msgstr "Ukryj natywny przycisk SFTP"
 
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Otwieraj panel w nowej karcie domyślnie"
 
@@ -2096,6 +2102,28 @@ msgstr "Krycie panelu"
 msgid "settings.panelOpacityHint"
 msgstr "Dostosuj ogólne krycie panelu. Minimum 50 procent, pełna przezroczystość jest niedozwolona"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Wyświetlanie postępu transferu"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Domyślnie pokazuj dolny panel postępu transferu"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Czy pokazywać panel „W Toku” na dole (po włączeniu zachowuje tradycyjne doświadczenie)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Wskaźnik stanu przycisku historii transferów"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Przycisk historii transferów pulsuje na niebiesko podczas wykonywania zadań i świeci na zielono przez 3 s po zakończeniu"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Automatycznie otwieraj historię transferów po zakończeniu"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Automatycznie otwiera panel historii transferów i przewija do ukończonego zadania po zakończeniu transferu"
+
 msgid "bookmark.resetSize"
 msgstr "Dwuklik przywraca domyślny rozmiar"
 
@@ -2255,4 +2283,148 @@ msgstr "W widoku grupowanym obramowania kolumn są ukryte; usuń grupowanie, aby
 
 msgid "notify.dragCanceled"
 msgstr "Przeciąganie anulowane; wystarczy zwolnić przycisk myszy"
+
+msgid "settings.changelog"
+msgstr "Dziennik zmian"
+
+msgid "settings.changelogNotFound"
+msgstr "Nie znaleziono CHANGELOG.md."
+
+msgid "transfer.retry"
+msgstr "Ponów"
+
+msgid "transfer.retryNoSession"
+msgstr "Brak połączenia z serwerem, nie można ponowić"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Ten wpis należy do połączenia „{name}”, spróbuj ponownie w panelu tego połączenia"
+
+msgid "transfer.totalSpeed"
+msgstr "Łączna prędkość"
+
+msgid "settings.autoReconnect"
+msgstr "Automatyczne ponowne łączenie"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Po nieoczekiwanym rozłączeniu ponawia połączenie w ustawionym odstępie. Ręczne rozłączenie, udane połączenie lub zamknięcie panelu zatrzymują to."
+
+msgid "settings.reconnectInterval"
+msgstr "Odstęp ponownego łączenia (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Automatyczne ponawianie przy błędzie"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Ile razy przesyłanie pliku jest automatycznie ponawiane po błędzie (0 = bez ponawiania). Ponowienie wznawia od miejsca przerwania lub zaczyna od nowa."
+
+msgid "settings.trafficMode"
+msgstr "Priorytet pasma"
+
+msgid "settings.trafficModeDesc"
+msgstr "Przesyłanie i przeglądanie folderów dzielą jedno połączenie SFTP, więc przeglądanie może zwalniać przy obciążonym łączu. Wybierz, co ma priorytet."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Najpierw przesyłanie"
+
+msgid "settings.trafficMode.browse"
+msgstr "Najpierw przeglądanie"
+
+msgid "settings.trafficMode.smart"
+msgstr "Inteligentny"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Bez ograniczania prędkości; przesyłanie odbywa się z pełną prędkością (zachowanie domyślne przed tą opcją)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Dodaje krótką przerwę między blokami przesyłania, aby przeglądanie pozostało płynne; prędkość przesyłania nieco spada."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Ustępuje tylko podczas niedawnego przeglądania; pełna prędkość wraca po kilku sekundach bezczynności."
+
+msgid "transfer.retriedOk"
+msgstr "Ponowiona próba udana"
+
+msgid "transfer.retryInFlight"
+msgstr "Ten plik jest już przesyłany, poczekaj"
+
+msgid "transfer.retryStarted"
+msgstr "Rozpoczęto ponawianie (próba {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Automatyczna próba {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Plik docelowy już istnieje. Nadpisać i spróbować ponownie?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Cel istnieje — automatycznie wznowiono"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Wznów po restarcie"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Po restarcie lub ponownym połączeniu transfery, które jeszcze się nie rozpoczęły, wracają do kolejki. Już rozpoczęte transfery nie są wznawiane automatycznie."
+
+msgid "notify.queueRestored"
+msgstr "Przywrócono oczekujące transfery: {n}"
+
+msgid "file.compareFiles"
+msgstr "Porównaj pliki"
+
+msgid "compare.title"
+msgstr "Porównaj pliki"
+
+msgid "compare.thisPane"
+msgstr "Ten panel"
+
+msgid "compare.peerPane"
+msgstr "Drugi panel"
+
+msgid "compare.size"
+msgstr "Rozmiar"
+
+msgid "compare.modified"
+msgstr "Zmodyfikowano"
+
+msgid "compare.computing"
+msgstr "Obliczanie skrótu zawartości…"
+
+msgid "compare.same"
+msgstr "Zawartość jest identyczna"
+
+msgid "compare.different"
+msgstr "Zawartość się różni"
+
+msgid "compare.differentBySize"
+msgstr "Zawartość się różni (rozmiary nie pasują)"
+
+msgid "compare.sizeHint"
+msgstr "Rozmiary to {a} i {b}, więc zawartość nie może być taka sama. Skrót nie został obliczony."
+
+msgid "compare.tooLarge"
+msgstr "Plik jest większy niż {size} MB; zawartość nie została porównana"
+
+msgid "compare.tooLargeHint"
+msgstr "Limit skrótu na plik to {size} MB (można zmienić w Ustawieniach). Porównano tylko rozmiar i czas modyfikacji."
+
+msgid "compare.unavailable"
+msgstr "Nie można porównać (skrót niedostępny)"
+
+msgid "compare.unavailableHint"
+msgstr "Nie udało się obliczyć skrótu zawartości dla co najmniej jednej strony: zdalny host może nie mieć sha1sum lub openssl, brakować uprawnień do wykonywania albo plik jest nieczytelny."
+
+msgid "compare.sameHint"
+msgstr "Obie strony mają ten sam skrót {algo}."
+
+msgid "compare.endpointUnavailable"
+msgstr "Punkt końcowy nie jest gotowy; nie można porównać"
+
+msgid "transfer.deleteEntry"
+msgstr "Usuń ten wpis"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Nie można usunąć podczas transferu"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Wpis transferu usunięty"
 

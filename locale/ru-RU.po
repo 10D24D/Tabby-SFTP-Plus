@@ -853,6 +853,12 @@ msgstr "Подсказка: управление через контекстно
 msgid "settings.hideNativeBtn"
 msgstr "Скрыть нативную кнопку SFTP"
 
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Открывать панель по умолчанию в новой вкладке"
 
@@ -2104,6 +2110,28 @@ msgstr "Непрозрачность панели"
 msgid "settings.panelOpacityHint"
 msgstr "Настройте общую непрозрачность панели. Минимум 50 процентов, полностью прозрачная панель запрещена"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Отображение прогресса передачи"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Показывать нижнюю панель прогресса передачи по умолчанию"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Показывать панель «В Процессе» внизу (при включении сохраняется привычный интерфейс)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Индикатор состояния кнопки истории передач"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Кнопка истории передач пульсирует синим при выполнении задач и подсвечивается зелёным в течение 3 с после завершения"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Автоматически открывать историю передач по завершении"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Автоматически открывает панель истории передач и прокручивает к завершённой задаче после окончания передачи"
+
 msgid "bookmark.resetSize"
 msgstr "Двойной щелчок вернёт размер по умолчанию"
 
@@ -2263,4 +2291,148 @@ msgstr "В группированном виде границы столбцов
 
 msgid "notify.dragCanceled"
 msgstr "Перетаскивание отменено; просто отпустите кнопку мыши"
+
+msgid "settings.changelog"
+msgstr "Журнал изменений"
+
+msgid "settings.changelogNotFound"
+msgstr "Файл CHANGELOG.md не найден."
+
+msgid "transfer.retry"
+msgstr "Повторить"
+
+msgid "transfer.retryNoSession"
+msgstr "Нет соединения с сервером, повтор невозможен"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Эта запись относится к соединению «{name}», повторите в панели этого соединения"
+
+msgid "transfer.totalSpeed"
+msgstr "Общая скорость"
+
+msgid "settings.autoReconnect"
+msgstr "Автопереподключение"
+
+msgid "settings.autoReconnectDesc"
+msgstr "После неожиданного разрыва повторяет подключение с заданным интервалом. Ручное отключение, успешное подключение или закрытие панели останавливают его."
+
+msgid "settings.reconnectInterval"
+msgstr "Интервал переподключения (с)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Автоповтор при ошибке"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Сколько раз передача одного файла автоматически повторяется после ошибки (0 = без повтора). Повтор продолжается с места обрыва или начинается заново."
+
+msgid "settings.trafficMode"
+msgstr "Приоритет полосы"
+
+msgid "settings.trafficModeDesc"
+msgstr "Передачи и просмотр папок используют одно SFTP-соединение, поэтому при загруженном канале просмотр может тормозить. Выберите, кому отдать приоритет."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Сначала передачи"
+
+msgid "settings.trafficMode.browse"
+msgstr "Сначала просмотр"
+
+msgid "settings.trafficMode.smart"
+msgstr "Умный"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Без ограничения скорости; передачи идут на полной скорости (поведение по умолчанию до этой опции)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Добавляет небольшую паузу между блоками передачи, чтобы просмотр оставался плавным; скорость передачи слегка снижается."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Уступает только во время недавнего просмотра; полная скорость возвращается через несколько секунд простоя."
+
+msgid "transfer.retriedOk"
+msgstr "Повторная попытка успешна"
+
+msgid "transfer.retryInFlight"
+msgstr "Этот файл уже передаётся, подождите"
+
+msgid "transfer.retryStarted"
+msgstr "Повторная попытка начата (попытка {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Автоповтор {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Целевой файл уже существует. Перезаписать и повторить?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Целевой файл существует — продолжено автоматически"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Продолжать после перезапуска"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "После перезапуска или повторного подключения передачи, которые ещё не начались, возвращаются в очередь. Уже начатые передачи автоматически не возобновляются."
+
+msgid "notify.queueRestored"
+msgstr "Восстановлено ожидающих передач: {n}"
+
+msgid "file.compareFiles"
+msgstr "Сравнить файлы"
+
+msgid "compare.title"
+msgstr "Сравнить файлы"
+
+msgid "compare.thisPane"
+msgstr "Эта панель"
+
+msgid "compare.peerPane"
+msgstr "Другая панель"
+
+msgid "compare.size"
+msgstr "Размер"
+
+msgid "compare.modified"
+msgstr "Изменён"
+
+msgid "compare.computing"
+msgstr "Вычисление хеша содержимого…"
+
+msgid "compare.same"
+msgstr "Содержимое идентично"
+
+msgid "compare.different"
+msgstr "Содержимое различается"
+
+msgid "compare.differentBySize"
+msgstr "Содержимое различается (размеры не совпадают)"
+
+msgid "compare.sizeHint"
+msgstr "Размеры {a} и {b}, поэтому содержимое не может совпадать. Хеш не вычислялся."
+
+msgid "compare.tooLarge"
+msgstr "Файл больше {size} МБ; содержимое не сравнивалось"
+
+msgid "compare.tooLargeHint"
+msgstr "Лимит хеша на файл — {size} МБ (можно изменить в настройках). Сравнивались только размер и время изменения."
+
+msgid "compare.unavailable"
+msgstr "Сравнить нельзя (хеш недоступен)"
+
+msgid "compare.unavailableHint"
+msgstr "Не удалось вычислить хеш содержимого хотя бы для одной стороны: на удалённой стороне может отсутствовать sha1sum или openssl, не хватать прав на выполнение или файл не читается."
+
+msgid "compare.sameHint"
+msgstr "С обеих сторон одинаковый хеш {algo}."
+
+msgid "compare.endpointUnavailable"
+msgstr "Конечная точка не готова; сравнить нельзя"
+
+msgid "transfer.deleteEntry"
+msgstr "Удалить эту запись"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Нельзя удалить во время передачи"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Запись о передаче удалена"
 

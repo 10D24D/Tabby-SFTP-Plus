@@ -845,6 +845,12 @@ msgstr "Consejo: Controlar a través del menú contextual del encabezado de la l
 msgid "settings.hideNativeBtn"
 msgstr "Ocultar botón SFTP nativo"
 
+msgid "settings.hideToolbarButton"
+msgstr "Ocultar el botón SFTP+ de la barra de herramientas"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "El panel sigue abriéndose con el atajo de teclado; la línea extra sobre el símbolo del sistema en terminales locales también se elimina."
+
 msgid "settings.openInNewTab"
 msgstr "Abrir el panel en nueva pestaña por defecto"
 
@@ -2096,6 +2102,28 @@ msgstr "Opacidad del panel"
 msgid "settings.panelOpacityHint"
 msgstr "Ajusta la opacidad general del panel. Mínimo 50 por ciento, no se permite totalmente transparente"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Visualización del progreso de transferencia"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Mostrar el panel inferior de progreso de transferencia por defecto"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Si se debe mostrar el panel «En Progreso» en la parte inferior (mantiene la experiencia tradicional cuando está activado)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Indicador de estado del botón de historial de transferencias"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "El botón de historial de transferencias parpadea en azul cuando hay tareas en ejecución y se ilumina en verde durante 3 s al completarse"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Abrir automáticamente el historial de transferencias al completar"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Abre automáticamente el panel de historial de transferencias y se desplaza a la tarea completada cuando finaliza una transferencia"
+
 msgid "bookmark.resetSize"
 msgstr "Doble clic para restablecer el tamaño"
 
@@ -2255,4 +2283,148 @@ msgstr "Los bordes de columna se ocultan en la vista agrupada; desagrupa para ac
 
 msgid "notify.dragCanceled"
 msgstr "Arrastre cancelado; solo suelta el botón del ratón"
+
+msgid "settings.changelog"
+msgstr "Registro de cambios"
+
+msgid "settings.changelogNotFound"
+msgstr "No se encontró CHANGELOG.md."
+
+msgid "transfer.retry"
+msgstr "Reintentar"
+
+msgid "transfer.retryNoSession"
+msgstr "No conectado al servidor, no se puede reintentar"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Este registro pertenece a la conexión «{name}», reinténtelo en el panel de esa conexión"
+
+msgid "transfer.totalSpeed"
+msgstr "Velocidad total"
+
+msgid "settings.autoReconnect"
+msgstr "Reconexión automática"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Tras una desconexión inesperada, reintenta la conexión con el intervalo configurado. La desconexión manual, una reconexión correcta o cerrar el panel lo detienen."
+
+msgid "settings.reconnectInterval"
+msgstr "Intervalo de reconexión (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Reintentos automáticos al fallar"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Cuántas veces se reintenta automáticamente una transferencia de archivo tras fallar (0 = sin reintentos). El reintento continúa desde el punto de corte o empieza de nuevo."
+
+msgid "settings.trafficMode"
+msgstr "Prioridad de ancho de banda"
+
+msgid "settings.trafficModeDesc"
+msgstr "Las transferencias y la navegación de carpetas comparten una conexión SFTP, así que la navegación puede ralentizarse cuando una transferencia satura el enlace. Elija qué priorizar."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Transferencias primero"
+
+msgid "settings.trafficMode.browse"
+msgstr "Navegación primero"
+
+msgid "settings.trafficMode.smart"
+msgstr "Inteligente"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Sin límite de velocidad; las transferencias van a máxima velocidad (el comportamiento predeterminado antes de esta opción)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Añade una pequeña pausa entre bloques de transferencia para que la navegación siga fluida; la velocidad de transferencia baja ligeramente."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Solo cede mientras haya navegación reciente; la velocidad completa se recupera tras unos segundos de inactividad."
+
+msgid "transfer.retriedOk"
+msgstr "Reintentado con éxito"
+
+msgid "transfer.retryInFlight"
+msgstr "Este archivo ya se está transfiriendo, espera por favor"
+
+msgid "transfer.retryStarted"
+msgstr "Reintento iniciado (intento {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Reintento automático {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "El archivo de destino ya existe. ¿Sobrescribir y reintentar?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ El destino ya existe — reanudado automáticamente"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Reanudar tras reiniciar"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Tras reiniciar o reconectar, las transferencias que aún no habían empezado vuelven a la cola. Las que ya habían empezado no se reanudan automáticamente."
+
+msgid "notify.queueRestored"
+msgstr "Transferencias en cola restauradas: {n}"
+
+msgid "file.compareFiles"
+msgstr "Comparar archivos"
+
+msgid "compare.title"
+msgstr "Comparar archivos"
+
+msgid "compare.thisPane"
+msgstr "Este panel"
+
+msgid "compare.peerPane"
+msgstr "Otro panel"
+
+msgid "compare.size"
+msgstr "Tamaño"
+
+msgid "compare.modified"
+msgstr "Modificado"
+
+msgid "compare.computing"
+msgstr "Calculando el resumen del contenido…"
+
+msgid "compare.same"
+msgstr "El contenido es idéntico"
+
+msgid "compare.different"
+msgstr "El contenido es distinto"
+
+msgid "compare.differentBySize"
+msgstr "El contenido es distinto (los tamaños no coinciden)"
+
+msgid "compare.sizeHint"
+msgstr "Los tamaños son {a} y {b}, por lo que el contenido no puede ser igual. No se calculó el resumen."
+
+msgid "compare.tooLarge"
+msgstr "El archivo supera {size} MB; no se comparó el contenido"
+
+msgid "compare.tooLargeHint"
+msgstr "El límite de resumen por archivo es {size} MB (ajustable en Ajustes). Solo se compararon tamaño y fecha de modificación."
+
+msgid "compare.unavailable"
+msgstr "No se puede comparar (resumen no disponible)"
+
+msgid "compare.unavailableHint"
+msgstr "No se pudo calcular el resumen de contenido en al menos un lado: el remoto puede carecer de sha1sum u openssl, de permiso de ejecución, o el archivo no se pudo leer."
+
+msgid "compare.sameHint"
+msgstr "Ambos lados tienen el mismo resumen {algo}."
+
+msgid "compare.endpointUnavailable"
+msgstr "El extremo no está listo; no se puede comparar"
+
+msgid "transfer.deleteEntry"
+msgstr "Eliminar esta entrada"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "No se puede eliminar durante la transferencia"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Entrada de transferencia eliminada"
 

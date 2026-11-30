@@ -214,6 +214,8 @@ msgstr "Отдалечено"
 msgid "pane.path"
 msgstr "Път"
 msgid "pane.up"
+msgstr "Нагоре"
+
 msgid "pane.editPath"
 msgstr "Редактиране на пътя"
 
@@ -229,7 +231,6 @@ msgstr "Още {n} не са показани"
 msgid "pane.sepMenuTitle"
 msgstr "Показване на подпапките в тази папка"
 
-msgstr "Нагоре"
 msgid "pane.home"
 msgstr "Начало"
 msgid "pane.go"
@@ -253,6 +254,8 @@ msgstr "Покажи рамка"
 msgid "view.zebra"
 msgstr "Покажи зебрасти ленти"
 msgid "pane.hideHidden"
+msgstr "Скрий скритите файлове"
+
 msgid "view.fullRowSelection"
 msgstr "Избиране на целия ред"
 
@@ -268,7 +271,6 @@ msgstr "По подразбиране следва „Избиране на це
 msgid "view.headerBorderFollow"
 msgstr "Отново следвай „Избиране на целия ред""
 
-msgstr "Скрий скритите файлове"
 msgid "pane.sortByName"
 msgstr "Сортирай по име"
 msgid "pane.sortBySize"
@@ -633,6 +635,8 @@ msgstr "Единичен панел"
 msgid "settings.layoutSingleSub"
 msgstr "Само отдалечен панел"
 msgid "settings.toolbarLayout"
+msgstr "Персонализирай лентата"
+
 msgid "settings.layoutDefaultHint"
 msgstr "Това е оформлението по подразбиране. Промените от лентата на панела важат само за текущия раздел."
 
@@ -642,7 +646,6 @@ msgstr "Изчисти оформлението на {count} раздела"
 msgid "settings.layoutCleared"
 msgstr "Изчистено е собственото оформление на {count} раздела; вече следват оформлението по подразбиране."
 
-msgstr "Персонализирай лентата"
 msgid "settings.customToolbar"
 msgstr "Персонализирай лентата"
 msgid "settings.toolbarLayoutHint"
@@ -677,6 +680,12 @@ msgid "settings.tableStyleHint"
 msgstr "Съвет: Управлявайте чрез десен клик върху заглавката на списъка с файлове"
 msgid "settings.hideNativeBtn"
 msgstr "Скрий вградения SFTP бутон"
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Отваряй панела в нов раздел по подразбиране"
 msgid "settings.singleWorkspaceInstance"
@@ -1891,6 +1900,28 @@ msgstr "Прозрачност на панела"
 msgid "settings.panelOpacityHint"
 msgstr "Настройте общата прозрачност на панела. Минимум 50 процента, напълно прозрачно не е разрешено"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Показване на напредъка на прехвърляне"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Показвай панела за напредък на прехвърляне в долната част по подразбиране"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Дали да се показва панелът „В ход“ в долната част (запазва традиционното изживяване, когато е включен)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Индикатор за състоянието на бутона за история на прехвърляния"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Бутонът за история на прехвърляния пулсира в синьо при изпълняващи се задачи и светва в зелено за 3 сек. след завършване"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Автоматично отваряне на историята на прехвърляния при завършване"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Автоматично отваря панела с история на прехвърляния и превърта до завършената задача при приключване на прехвърляне"
+
 msgid "bookmark.resetSize"
 msgstr "Двукратно щракване за възстановяване на размера"
 
@@ -2050,4 +2081,148 @@ msgstr "При групиран изглед рамките на колонит�
 
 msgid "notify.dragCanceled"
 msgstr "Плъзгането е отменено; просто отпуснете бутона на мишката"
+
+msgid "settings.changelog"
+msgstr "Списък с промени"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md не е намерен."
+
+msgid "transfer.retry"
+msgstr "Опитай отново"
+
+msgid "transfer.retryNoSession"
+msgstr "Няма връзка със сървъра, не може да се опита отново"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Този запис принадлежи на връзката „{name}“, опитайте отново в панела на тази връзка"
+
+msgid "transfer.totalSpeed"
+msgstr "Обща скорост"
+
+msgid "settings.autoReconnect"
+msgstr "Автоматично повторно свързване"
+
+msgid "settings.autoReconnectDesc"
+msgstr "След неочаквано прекъсване опитва повторно свързване на зададения интервал. Ръчното прекъсване, успешното свързване или затварянето на панела го спират."
+
+msgid "settings.reconnectInterval"
+msgstr "Интервал на повторно свързване (с)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Автоматичен повторен опит при грешка"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Колко пъти един файлов трансфер се повтаря автоматично след грешка (0 = без повторение). Повторението продължава от прекъснатата точка или започва отначало."
+
+msgid "settings.trafficMode"
+msgstr "Приоритет на честотната лента"
+
+msgid "settings.trafficModeDesc"
+msgstr "Трансферите и разглеждането на папки споделят една SFTP връзка, затова разглеждането може да забави при натоварен трансфер. Изберете кой да има приоритет."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Трансферите първо"
+
+msgid "settings.trafficMode.browse"
+msgstr "Разглеждането първо"
+
+msgid "settings.trafficMode.smart"
+msgstr "Интелигентно"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Без ограничение на скоростта; трансферите вървят с пълна скорост (поведението по подразбиране преди тази опция)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Добавя малка пауза между блоковете на трансфера, за да остане разглеждането плавно; скоростта леко намалява."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Отстъпва само когато наскоро сте разглеждали; пълната скорост се възстановява след няколко секунди бездействие."
+
+msgid "transfer.retriedOk"
+msgstr "Успешно повторено"
+
+msgid "transfer.retryInFlight"
+msgstr "Този файл вече се прехвърля, моля изчакайте"
+
+msgid "transfer.retryStarted"
+msgstr "Започнато повторение (опит {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Автоматично повторение {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Целевият файл вече съществува. Да го презапишем и повторим ли?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Целевият файл съществува — автоматично продължено"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Продължи след рестартиране"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "След рестартиране или повторно свързване трансферите, които още не са започнали, се връщат в опашката. Вече започналите трансфери не се възобновяват автоматично."
+
+msgid "notify.queueRestored"
+msgstr "Възстановени чакащи трансфери: {n}"
+
+msgid "file.compareFiles"
+msgstr "Сравняване на файлове"
+
+msgid "compare.title"
+msgstr "Сравняване на файлове"
+
+msgid "compare.thisPane"
+msgstr "Този панел"
+
+msgid "compare.peerPane"
+msgstr "Другият панел"
+
+msgid "compare.size"
+msgstr "Размер"
+
+msgid "compare.modified"
+msgstr "Променен"
+
+msgid "compare.computing"
+msgstr "Изчисляване на хеш на съдържанието…"
+
+msgid "compare.same"
+msgstr "Съдържанието е идентично"
+
+msgid "compare.different"
+msgstr "Съдържанието е различно"
+
+msgid "compare.differentBySize"
+msgstr "Съдържанието е различно (размерите не съвпадат)"
+
+msgid "compare.sizeHint"
+msgstr "Размерите са {a} и {b}, затова съдържанието не може да е еднакво. Хеш не е изчисляван."
+
+msgid "compare.tooLarge"
+msgstr "Файлът е по-голям от {size} MB; съдържанието не е сравнено"
+
+msgid "compare.tooLargeHint"
+msgstr "Лимитът за хеш на файл е {size} MB (може да се промени в Настройки). Сравнени са само размер и време на промяна."
+
+msgid "compare.unavailable"
+msgstr "Не може да се сравни (хешът е недостъпен)"
+
+msgid "compare.unavailableHint"
+msgstr "Поне за една страна не може да се изчисли хеш: отдалечената страна може да няма sha1sum или openssl, да няма права за изпълнение или файлът да не може да бъде прочетен."
+
+msgid "compare.sameHint"
+msgstr "Двете страни имат еднакъв {algo} хеш."
+
+msgid "compare.endpointUnavailable"
+msgstr "Крайната точка не е готова; не може да се сравни"
+
+msgid "transfer.deleteEntry"
+msgstr "Изтриване на този запис"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Не може да се изтрие по време на пренос"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Записът за пренос е изтрит"
 

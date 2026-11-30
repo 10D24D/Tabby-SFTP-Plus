@@ -849,6 +849,12 @@ msgstr "Tip: Kontrol melalui menu klik kanan header daftar file"
 msgid "settings.hideNativeBtn"
 msgstr "Sembunyikan tombol SFTP asli"
 
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Buka panel di tab baru secara default"
 
@@ -2089,6 +2095,28 @@ msgstr "Opasitas panel"
 msgid "settings.panelOpacityHint"
 msgstr "Sesuaikan opasitas keseluruhan panel. Minimal 50 persen, sepenuhnya transparan tidak diizinkan"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Tampilan progres transfer"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Tampilkan panel progres transfer di bawah secara default"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Apakah panel 'Sedang Berlangsung' ditampilkan di bagian bawah (mempertahankan pengalaman tradisional saat diaktifkan)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Indikator status tombol riwayat transfer"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Tombol riwayat transfer berdenyut biru saat tugas berjalan dan menyala hijau selama 3 detik setelah selesai"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Buka riwayat transfer otomatis saat selesai"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Secara otomatis membuka panel riwayat transfer dan menggulir ke tugas yang selesai saat transfer berakhir"
+
 msgid "bookmark.resetSize"
 msgstr "Klik dua kali untuk mengatur ulang ukuran"
 
@@ -2248,4 +2276,148 @@ msgstr "Garis kolom disembunyikan dalam tampilan berkelompok; batalkan pengelomp
 
 msgid "notify.dragCanceled"
 msgstr "Seret dibatalkan; cukup lepaskan tombol mouse"
+
+msgid "settings.changelog"
+msgstr "Log perubahan"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md tidak ditemukan."
+
+msgid "transfer.retry"
+msgstr "Coba lagi"
+
+msgid "transfer.retryNoSession"
+msgstr "Tidak terhubung ke server, tidak dapat mencoba lagi"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Catatan ini milik koneksi \"{name}\", coba lagi di panel koneksi tersebut"
+
+msgid "transfer.totalSpeed"
+msgstr "Total kecepatan"
+
+msgid "settings.autoReconnect"
+msgstr "Sambung ulang otomatis"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Setelah terputus tak terduga, mencoba menyambung ulang pada interval yang diatur. Putus manual, sambung ulang berhasil, atau menutup panel akan menghentikannya."
+
+msgid "settings.reconnectInterval"
+msgstr "Interval sambung ulang (dtk)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Coba ulang otomatis saat gagal"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Berapa kali transfer satu file dicoba ulang otomatis setelah gagal (0 = tanpa coba ulang). Coba ulang melanjutkan dari titik terputus atau mengulang dari awal."
+
+msgid "settings.trafficMode"
+msgstr "Prioritas bandwidth"
+
+msgid "settings.trafficModeDesc"
+msgstr "Transfer dan penjelajahan folder memakai satu koneksi SFTP, jadi penjelajahan bisa lambat saat transfer memenuhi tautan. Pilih mana yang diprioritaskan."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Transfer dahulu"
+
+msgid "settings.trafficMode.browse"
+msgstr "Penjelajahan dahulu"
+
+msgid "settings.trafficMode.smart"
+msgstr "Cerdas"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Tanpa pembatasan kecepatan; transfer berjalan penuh (perilaku bawaan sebelum opsi ini)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Menambah jeda kecil di antara blok transfer agar penjelajahan tetap lancar; kecepatan transfer sedikit turun."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Hanya mengalah saat Anda baru menjelajah; kecepatan penuh kembali setelah beberapa detik tidak aktif."
+
+msgid "transfer.retriedOk"
+msgstr "Berhasil diulang"
+
+msgid "transfer.retryInFlight"
+msgstr "File ini sedang ditransfer, harap tunggu"
+
+msgid "transfer.retryStarted"
+msgstr "Pengulangan dimulai (percobaan {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Coba ulang otomatis {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "File tujuan sudah ada. Timpa dan coba lagi?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Tujuan sudah ada — dilanjutkan otomatis"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Lanjutkan setelah mulai ulang"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Setelah mulai ulang atau menyambung ulang, transfer yang belum dimulai dikembalikan ke antrean. Transfer yang sudah berjalan tidak dilanjutkan otomatis."
+
+msgid "notify.queueRestored"
+msgstr "{n} transfer antrean dipulihkan"
+
+msgid "file.compareFiles"
+msgstr "Bandingkan file"
+
+msgid "compare.title"
+msgstr "Bandingkan file"
+
+msgid "compare.thisPane"
+msgstr "Panel ini"
+
+msgid "compare.peerPane"
+msgstr "Panel lain"
+
+msgid "compare.size"
+msgstr "Ukuran"
+
+msgid "compare.modified"
+msgstr "Diubah"
+
+msgid "compare.computing"
+msgstr "Menghitung ringkasan konten…"
+
+msgid "compare.same"
+msgstr "Konten identik"
+
+msgid "compare.different"
+msgstr "Konten berbeda"
+
+msgid "compare.differentBySize"
+msgstr "Konten berbeda (ukuran tidak cocok)"
+
+msgid "compare.sizeHint"
+msgstr "Ukuran {a} dan {b}, jadi konten tidak mungkin sama. Ringkasan tidak dihitung."
+
+msgid "compare.tooLarge"
+msgstr "File lebih besar dari {size} MB; konten tidak dibandingkan"
+
+msgid "compare.tooLargeHint"
+msgstr "Batas ringkasan per file adalah {size} MB (dapat diubah di Pengaturan). Hanya ukuran dan waktu modifikasi yang dibandingkan."
+
+msgid "compare.unavailable"
+msgstr "Tidak dapat membandingkan (ringkasan tidak tersedia)"
+
+msgid "compare.unavailableHint"
+msgstr "Ringkasan konten tidak dapat dihitung untuk setidaknya satu sisi: sisi remote mungkin tidak memiliki sha1sum atau openssl, izin eksekusi, atau file tidak dapat dibaca."
+
+msgid "compare.sameHint"
+msgstr "Kedua sisi memiliki ringkasan {algo} yang sama."
+
+msgid "compare.endpointUnavailable"
+msgstr "Endpoint belum siap; tidak dapat membandingkan"
+
+msgid "transfer.deleteEntry"
+msgstr "Hapus entri ini"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Tidak dapat menghapus saat transfer berlangsung"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Entri transfer dihapus"
 

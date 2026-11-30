@@ -950,6 +950,12 @@ msgstr "提示：可在文件列表的表头右键菜单中控制"
 msgid "settings.hideNativeBtn"
 msgstr "隐藏原生 SFTP 按钮"
 
+msgid "settings.hideToolbarButton"
+msgstr "隐藏 SFTP+ 工具栏按钮"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "开启后仍可用快捷键打开面板；本地终端命令行上方的空白行也会一并移除。"
+
 msgid "settings.openInNewTab"
 msgstr "默认新标签页打开面板"
 
@@ -2077,6 +2083,27 @@ msgstr "面板透明度"
 msgid "settings.panelOpacityHint"
 msgstr "调整面板整体透明度；最低 50%，不允许全透明"
 
+msgid "settings.transferProgressDisplay"
+msgstr "传输进度显示"
+
+msgid "settings.showTransferProgressBar"
+msgstr "默认显示底部传输进度面板"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "是否在底部显示“传输中”面板（开启后与传统体验一致）"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "传输记录按钮状态指示"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "传输记录按钮在有任务时呼吸灯闪烁，完成后绿色高亮 3 秒"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "完成后自动打开传输记录"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "传输任务完成后自动打开传输记录面板并滚动到刚完成的任务"
+
 msgid "bookmark.resetSize"
 msgstr "双击还原默认大小"
 
@@ -2236,4 +2263,148 @@ msgstr "分组视图下不显示列边框，取消分组后可开启"
 
 msgid "notify.dragCanceled"
 msgstr "已取消拖拽，松开鼠标即可"
+
+msgid "settings.changelog"
+msgstr "更新日志"
+
+msgid "settings.changelogNotFound"
+msgstr "未找到 CHANGELOG.md 文件。"
+
+msgid "transfer.retry"
+msgstr "重试"
+
+msgid "transfer.retryNoSession"
+msgstr "当前未连接到服务器，无法重试"
+
+msgid "transfer.retryWrongProfile"
+msgstr "该记录属于连接「{name}」，请在该连接的面板中重试"
+
+msgid "transfer.totalSpeed"
+msgstr "合计速度"
+
+msgid "settings.autoReconnect"
+msgstr "断线自动重连"
+
+msgid "settings.autoReconnectDesc"
+msgstr "意外断开连接后，按设定间隔自动尝试重连；主动断开、重连成功或关闭面板都会停止。"
+
+msgid "settings.reconnectInterval"
+msgstr "重连间隔（秒）"
+
+msgid "settings.transferAutoRetry"
+msgstr "失败自动重试次数"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "单个文件传输失败后自动重试的次数（0 = 不重试）；重试会从断点续传或从头重传。"
+
+msgid "settings.trafficMode"
+msgstr "带宽优先级"
+
+msgid "settings.trafficModeDesc"
+msgstr "传输与目录浏览共用同一条 SFTP 连接，传输占满带宽时浏览会变卡；这里决定优先保证哪一方。"
+
+msgid "settings.trafficMode.transfer"
+msgstr "传输优先"
+
+msgid "settings.trafficMode.browse"
+msgstr "浏览优先"
+
+msgid "settings.trafficMode.smart"
+msgstr "智能"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "不限制传输速率，传输最快（升级前的默认行为）。"
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "传输分块之间留出间隔，浏览目录更流畅，传输速度会略微下降。"
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "仅在最近浏览过目录时自动让路，闲置几秒后恢复全速传输。"
+
+msgid "transfer.retriedOk"
+msgstr "已重试成功"
+
+msgid "transfer.retryInFlight"
+msgstr "该文件正在传输中，请稍候"
+
+msgid "transfer.retryStarted"
+msgstr "已重新发起重试（第 {count} 次）：{name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "自动重试 {count}/{limit} 次"
+
+msgid "transfer.retryConflictAsk"
+msgstr "目标路径已有同名文件，是否覆盖并重试？"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ 目标已存在，已自动续传"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "重启后继续传输任务"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "重启 Tabby 或重新连接后，把上次还没开始传输（仍在排队）的任务重新加入队列；已经开始传输的任务不会自动续传。"
+
+msgid "notify.queueRestored"
+msgstr "已恢复 {n} 个排队传输任务"
+
+msgid "file.compareFiles"
+msgstr "比对文件"
+
+msgid "compare.title"
+msgstr "比对文件"
+
+msgid "compare.thisPane"
+msgstr "当前栏"
+
+msgid "compare.peerPane"
+msgstr "另一栏"
+
+msgid "compare.size"
+msgstr "大小"
+
+msgid "compare.modified"
+msgstr "修改时间"
+
+msgid "compare.computing"
+msgstr "正在计算内容摘要…"
+
+msgid "compare.same"
+msgstr "内容相同"
+
+msgid "compare.different"
+msgstr "内容不同"
+
+msgid "compare.differentBySize"
+msgstr "内容不同（大小不一致）"
+
+msgid "compare.sizeHint"
+msgstr "大小分别为 {a} 与 {b}，内容必然不同，未计算摘要。"
+
+msgid "compare.tooLarge"
+msgstr "文件超过 {size} MB，未做内容比对"
+
+msgid "compare.tooLargeHint"
+msgstr "单文件摘要上限为 {size} MB（可在设置中调整），本次仅比较了大小与修改时间。"
+
+msgid "compare.unavailable"
+msgstr "无法比对（摘要不可用）"
+
+msgid "compare.unavailableHint"
+msgstr "至少一侧无法计算内容摘要：远端可能缺少 sha1sum 或 openssl 命令、没有执行权限，或文件读取失败。"
+
+msgid "compare.sameHint"
+msgstr "两侧 {algo} 摘要一致。"
+
+msgid "compare.endpointUnavailable"
+msgstr "端点未就绪，无法比对"
+
+msgid "transfer.deleteEntry"
+msgstr "删除此条记录"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "传输进行中，无法删除"
+
+msgid "transfer.deleteEntryDone"
+msgstr "已删除该条传输记录"
 

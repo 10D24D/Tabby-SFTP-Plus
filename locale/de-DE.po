@@ -842,6 +842,12 @@ msgstr "Tipp: Über das Kontextmenü der Dateilistenüberschrift steuern"
 msgid "settings.hideNativeBtn"
 msgstr "Nativen SFTP-Button ausblenden"
 
+msgid "settings.hideToolbarButton"
+msgstr "SFTP+-Symbol in der Symbolleiste ausblenden"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "Das Panel lässt sich weiterhin per Tastenkürzel öffnen; die zusätzliche Zeile über der Eingabezeile lokaler Terminals entfällt ebenfalls."
+
 msgid "settings.openInNewTab"
 msgstr "Panel standardmäßig in neuem Tab öffnen"
 
@@ -2093,6 +2099,28 @@ msgstr "Panel-Transparenz"
 msgid "settings.panelOpacityHint"
 msgstr "Gesamttransparenz des Panels einstellen. Minimum 50 Prozent, vollständig transparent ist nicht erlaubt"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Fortschrittsanzeige für Übertragungen"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Unteres Übertragungsfortschritts-Panel standardmäßig anzeigen"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Ob das Panel „In Bearbeitung“ unten angezeigt wird (behält das traditionelle Erlebnis bei, wenn aktiviert)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Statusanzeige der Übertragungshistorie-Schaltfläche"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Die Übertragungshistorie-Schaltfläche pulsiert blau, während Aufgaben laufen, und leuchtet nach Abschluss 3 s lang grün"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Übertragungshistorie nach Abschluss automatisch öffnen"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Öffnet nach Abschluss einer Übertragung automatisch das Übertragungshistorie-Panel und scrollt zur abgeschlossenen Aufgabe"
+
 msgid "bookmark.resetSize"
 msgstr "Doppelklick setzt die Standardgröße zurück"
 
@@ -2252,4 +2280,148 @@ msgstr "In der gruppierten Ansicht werden keine Spaltenrahmen angezeigt; Gruppie
 
 msgid "notify.dragCanceled"
 msgstr "Ziehen abgebrochen; Maustaste einfach loslassen"
+
+msgid "settings.changelog"
+msgstr "Änderungsprotokoll"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md wurde nicht gefunden."
+
+msgid "transfer.retry"
+msgstr "Erneut versuchen"
+
+msgid "transfer.retryNoSession"
+msgstr "Nicht mit dem Server verbunden, erneuter Versuch nicht möglich"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Dieser Eintrag gehört zur Verbindung „{name}“, versuchen Sie es im Panel dieser Verbindung erneut"
+
+msgid "transfer.totalSpeed"
+msgstr "Gesamtgeschwindigkeit"
+
+msgid "settings.autoReconnect"
+msgstr "Automatisch neu verbinden"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Nach einer unerwarteten Trennung wird im eingestellten Intervall automatisch eine neue Verbindung versucht. Manuelles Trennen, eine erfolgreiche Verbindung oder das Schließen des Panels beenden dies."
+
+msgid "settings.reconnectInterval"
+msgstr "Wiederverbindungsintervall (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Automatischer Neuversuch bei Fehlern"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Wie oft eine einzelne Dateiübertragung nach einem Fehler automatisch wiederholt wird (0 = kein Neuversuch). Der Neuversuch setzt an der Abbruchstelle fort oder startet von vorn."
+
+msgid "settings.trafficMode"
+msgstr "Bandbreitenpriorität"
+
+msgid "settings.trafficModeDesc"
+msgstr "Übertragungen und Ordnerbrowsen teilen sich eine SFTP-Verbindung, daher kann das Browsen bei ausgelasteter Leitung stocken. Legen Sie fest, was bevorzugt wird."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Übertragung zuerst"
+
+msgid "settings.trafficMode.browse"
+msgstr "Browsen zuerst"
+
+msgid "settings.trafficMode.smart"
+msgstr "Intelligent"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Keine Drosselung der Übertragung; Übertragungen laufen mit voller Geschwindigkeit (Standard vor dieser Option)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Fügt eine kurze Pause zwischen Übertragungsblöcken ein, damit das Browsen flüssig bleibt; die Übertragungsgeschwindigkeit sinkt leicht."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Gibt nur nach, wenn Sie kürzlich gebrowst haben; nach einigen Sekunden Inaktivität wird wieder mit voller Geschwindigkeit übertragen."
+
+msgid "transfer.retriedOk"
+msgstr "Erfolgreich wiederholt"
+
+msgid "transfer.retryInFlight"
+msgstr "Diese Datei wird bereits übertragen, bitte warten"
+
+msgid "transfer.retryStarted"
+msgstr "Wiederholung gestartet (Versuch {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Automatischer Wiederholungsversuch {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Zieldatei ist bereits vorhanden. Überschreiben und erneut versuchen?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Ziel vorhanden — automatisch fortgesetzt"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Nach Neustart fortsetzen"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Nach einem Neustart oder erneuten Verbinden werden noch nicht gestartete Übertragungen wieder in die Warteschlange gestellt. Bereits laufende Übertragungen werden nicht automatisch fortgesetzt."
+
+msgid "notify.queueRestored"
+msgstr "{n} wartende Übertragungen wiederhergestellt"
+
+msgid "file.compareFiles"
+msgstr "Dateien vergleichen"
+
+msgid "compare.title"
+msgstr "Dateien vergleichen"
+
+msgid "compare.thisPane"
+msgstr "Dieser Bereich"
+
+msgid "compare.peerPane"
+msgstr "Anderer Bereich"
+
+msgid "compare.size"
+msgstr "Größe"
+
+msgid "compare.modified"
+msgstr "Geändert"
+
+msgid "compare.computing"
+msgstr "Inhaltsprüfsumme wird berechnet…"
+
+msgid "compare.same"
+msgstr "Inhalt ist identisch"
+
+msgid "compare.different"
+msgstr "Inhalt unterscheidet sich"
+
+msgid "compare.differentBySize"
+msgstr "Inhalt unterscheidet sich (Größen stimmen nicht überein)"
+
+msgid "compare.sizeHint"
+msgstr "Die Größen sind {a} und {b}, daher kann der Inhalt nicht gleich sein. Es wurde keine Prüfsumme berechnet."
+
+msgid "compare.tooLarge"
+msgstr "Datei ist größer als {size} MB; Inhalt wurde nicht verglichen"
+
+msgid "compare.tooLargeHint"
+msgstr "Das Prüfsummen-Limit pro Datei beträgt {size} MB (in den Einstellungen änderbar). Verglichen wurden nur Größe und Änderungszeit."
+
+msgid "compare.unavailable"
+msgstr "Vergleich nicht möglich (Prüfsumme nicht verfügbar)"
+
+msgid "compare.unavailableHint"
+msgstr "Für mindestens eine Seite konnte keine Prüfsumme berechnet werden: Auf der Gegenseite fehlt eventuell sha1sum oder openssl, die Ausführungsberechtigung oder die Datei war nicht lesbar."
+
+msgid "compare.sameHint"
+msgstr "Beide Seiten haben dieselbe {algo}-Prüfsumme."
+
+msgid "compare.endpointUnavailable"
+msgstr "Endpunkt nicht bereit; Vergleich nicht möglich"
+
+msgid "transfer.deleteEntry"
+msgstr "Diesen Eintrag löschen"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Während der Übertragung nicht löschbar"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Übertragungseintrag gelöscht"
 

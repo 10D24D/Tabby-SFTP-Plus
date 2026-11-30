@@ -859,6 +859,12 @@ msgstr "İpucu: Dosya listesi header sağ tık menüsü ile kontrol edin"
 msgid "settings.hideNativeBtn"
 msgstr "Yerel SFTP butonunu gizle"
 
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Varsayılan olarak paneli yeni sekmede aç"
 
@@ -2100,6 +2106,28 @@ msgstr "Panel opaklığı"
 msgid "settings.panelOpacityHint"
 msgstr "Panelin genel opaklığını ayarlayın. En az 50 yüzde, tamamen saydam olamaz"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Transfer ilerleme görünümü"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Alt transfer ilerleme panelini varsayılan olarak göster"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Altta 'Devam Ediyor' panelinin gösterilip gösterilmeyeceği (etkinleştirildiğinde geleneksel deneyimi korur)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Transfer geçmişi düğmesi durum göstergesi"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Transfer geçmişi düğmesi görevler çalışırken mavi yanıp söner ve tamamlandıktan sonra 3 sn boyunca yeşil parlar"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Tamamlandığında transfer geçmişini otomatik aç"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Bir transfer tamamlandığında transfer geçmişi panelini otomatik açar ve tamamlanan göreve kaydırır"
+
 msgid "bookmark.resetSize"
 msgstr "Boyutu sıfırlamak için çift tıklayın"
 
@@ -2259,4 +2287,148 @@ msgstr "Gruplanmış görünümde sütun kenarlıkları gizlenir; etkinleştirme
 
 msgid "notify.dragCanceled"
 msgstr "Sürükleme iptal edildi; fare düğmesini bırakmanız yeterli"
+
+msgid "settings.changelog"
+msgstr "Değişiklik günlüğü"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md bulunamadı."
+
+msgid "transfer.retry"
+msgstr "Yeniden dene"
+
+msgid "transfer.retryNoSession"
+msgstr "Sunucuya bağlı değil, yeniden denenemez"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Bu kayıt \"{name}\" bağlantısına ait, bu bağlantının panelinde yeniden deneyin"
+
+msgid "transfer.totalSpeed"
+msgstr "Toplam hız"
+
+msgid "settings.autoReconnect"
+msgstr "Otomatik yeniden bağlan"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Beklenmeyen bir bağlantı kopmasından sonra ayarlanan aralıkla yeniden bağlanmayı dener. Elle bağlantı kesme, başarılı yeniden bağlanma veya panelin kapatılması bunu durdurur."
+
+msgid "settings.reconnectInterval"
+msgstr "Yeniden bağlanma aralığı (sn)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Hata durumunda otomatik yeniden deneme"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Tek bir dosya aktarımının hata sonrası otomatik olarak kaç kez yeniden deneneceği (0 = yeniden deneme yok). Yeniden deneme kesildiği yerden devam eder veya baştan başlar."
+
+msgid "settings.trafficMode"
+msgstr "Bant genişliği önceliği"
+
+msgid "settings.trafficModeDesc"
+msgstr "Aktarımlar ve klasör taraması aynı SFTP bağlantısını paylaşır; aktarım bağlantıyı doldurduğunda tarama yavaşlayabilir. Hangisine öncelik verileceğini seçin."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Önce aktarımlar"
+
+msgid "settings.trafficMode.browse"
+msgstr "Önce tarama"
+
+msgid "settings.trafficMode.smart"
+msgstr "Akıllı"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Aktarım hızı sınırlanmaz; aktarımlar tam hızda çalışır (bu seçenekten önceki varsayılan davranış)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Tarama akıcı kalsın diye aktarım blokları arasına kısa bir bekleme ekler; aktarım hızı bir miktar düşer."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Yalnızca son zamanlarda gezinirken geri çekilir; birkaç saniye işlem yapılmazsa tam hıza döner."
+
+msgid "transfer.retriedOk"
+msgstr "Yeniden deneme başarılı"
+
+msgid "transfer.retryInFlight"
+msgstr "Bu dosya zaten aktarılıyor, lütfen bekleyin"
+
+msgid "transfer.retryStarted"
+msgstr "Yeniden deneme başladı (deneme {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Otomatik yeniden deneme {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Hedef dosya zaten var. Üzerine yazıp yeniden denensin mi?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Hedef mevcut — otomatik olarak devam edildi"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Yeniden başlatmadan sonra sürdür"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Yeniden başlatma veya yeniden bağlanma sonrasında henüz başlamamış aktarımlar kuyruğa geri alınır. Başlamış aktarımlar otomatik olarak sürdürülmez."
+
+msgid "notify.queueRestored"
+msgstr "Kuyruktaki {n} aktarım geri yüklendi"
+
+msgid "file.compareFiles"
+msgstr "Dosyaları karşılaştır"
+
+msgid "compare.title"
+msgstr "Dosyaları karşılaştır"
+
+msgid "compare.thisPane"
+msgstr "Bu panel"
+
+msgid "compare.peerPane"
+msgstr "Diğer panel"
+
+msgid "compare.size"
+msgstr "Boyut"
+
+msgid "compare.modified"
+msgstr "Değiştirilme"
+
+msgid "compare.computing"
+msgstr "İçerik özeti hesaplanıyor…"
+
+msgid "compare.same"
+msgstr "İçerik aynı"
+
+msgid "compare.different"
+msgstr "İçerik farklı"
+
+msgid "compare.differentBySize"
+msgstr "İçerik farklı (boyutlar uyuşmuyor)"
+
+msgid "compare.sizeHint"
+msgstr "Boyutlar {a} ve {b}, bu yüzden içerik aynı olamaz. Özet hesaplanmadı."
+
+msgid "compare.tooLarge"
+msgstr "Dosya {size} MB üzerinde; içerik karşılaştırılmadı"
+
+msgid "compare.tooLargeHint"
+msgstr "Dosya başına özet sınırı {size} MB (Ayarlar’dan değiştirilebilir). Yalnızca boyut ve değiştirilme zamanı karşılaştırıldı."
+
+msgid "compare.unavailable"
+msgstr "Karşılaştırılamıyor (özet kullanılamıyor)"
+
+msgid "compare.unavailableHint"
+msgstr "En az bir taraf için içerik özeti hesaplanamadı: uzak taraf sha1sum veya openssl içermiyor, çalıştırma izni yok veya dosya okunamadı olabilir."
+
+msgid "compare.sameHint"
+msgstr "Her iki taraf da aynı {algo} özetine sahip."
+
+msgid "compare.endpointUnavailable"
+msgstr "Uç nokta hazır değil; karşılaştırılamıyor"
+
+msgid "transfer.deleteEntry"
+msgstr "Bu kaydı sil"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Aktarım sırasında silinemez"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Aktarım kaydı silindi"
 

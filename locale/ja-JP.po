@@ -863,6 +863,12 @@ msgstr "ヒント：ファイルリストヘッダーの右クリックメニュ
 msgid "settings.hideNativeBtn"
 msgstr "ネイティブ SFTP ボタンを非表示"
 
+msgid "settings.hideToolbarButton"
+msgstr "ツールバーの SFTP+ ボタンを非表示"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "ショートカットキーでパネルを開くことは引き続き可能です。ローカル端末の入力行上の空白行も削除されます。"
+
 msgid "settings.openInNewTab"
 msgstr "デフォルトで新規タブでパネルを開く"
 
@@ -2105,6 +2111,28 @@ msgstr "パネルの透明度"
 msgid "settings.panelOpacityHint"
 msgstr "パネル全体の透明度を調整します。最小 50 パーセントで、完全な透明にはできません"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "転送進捗の表示"
+
+msgid "settings.showTransferProgressBar"
+msgstr "下部の転送進捗パネルをデフォルトで表示"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "下部に「進行中」パネルを表示するかどうか（有効にすると従来の操作感を維持します）"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "転送履歴ボタンのステータスインジケーター"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "転送履歴ボタンはタスク実行中に青く点滅し、完了後 3 秒間緑色にハイライトされます"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "完了時に転送履歴を自動で開く"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "転送完了時に転送履歴パネルを自動で開き、完了したタスクまでスクロールします"
+
 msgid "bookmark.resetSize"
 msgstr "ダブルクリックで既定のサイズに戻す"
 
@@ -2264,4 +2292,148 @@ msgstr "グループ表示では列の罫線は表示されません。グルー
 
 msgid "notify.dragCanceled"
 msgstr "ドラッグをキャンセルしました。マウスボタンを離してください"
+
+msgid "settings.changelog"
+msgstr "変更履歴"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md が見つかりません。"
+
+msgid "transfer.retry"
+msgstr "再試行"
+
+msgid "transfer.retryNoSession"
+msgstr "サーバーに接続されていないため、再試行できません"
+
+msgid "transfer.retryWrongProfile"
+msgstr "このレコードは接続「{name}」に属します。その接続のパネルで再試行してください"
+
+msgid "transfer.totalSpeed"
+msgstr "合計速度"
+
+msgid "settings.autoReconnect"
+msgstr "切断時の自動再接続"
+
+msgid "settings.autoReconnectDesc"
+msgstr "予期しない切断の後、設定した間隔で再接続を試みます。手動切断、再接続の成功、パネルを閉じると停止します。"
+
+msgid "settings.reconnectInterval"
+msgstr "再接続間隔（秒）"
+
+msgid "settings.transferAutoRetry"
+msgstr "失敗時の自動再試行回数"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "単一ファイルの転送が失敗した後に自動で再試行する回数（0 = 再試行しない）。再試行は中断箇所から再開するか、最初からやり直します。"
+
+msgid "settings.trafficMode"
+msgstr "帯域の優先度"
+
+msgid "settings.trafficModeDesc"
+msgstr "転送とフォルダ閲覧は同じ SFTP 接続を共有するため、転送で回線が飽和すると閲覧が重くなります。どちらを優先するか選びます。"
+
+msgid "settings.trafficMode.transfer"
+msgstr "転送優先"
+
+msgid "settings.trafficMode.browse"
+msgstr "閲覧優先"
+
+msgid "settings.trafficMode.smart"
+msgstr "スマート"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "転送速度を制限しません。転送は最高速で動作します（このオプション導入前の既定動作）。"
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "転送ブロック間に短い間隔を入れ、フォルダ閲覧を滑らかにします。転送速度はわずかに低下します。"
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "最近閲覧したときだけ譲り、数秒操作がないと全速力に戻ります。"
+
+msgid "transfer.retriedOk"
+msgstr "再試行に成功しました"
+
+msgid "transfer.retryInFlight"
+msgstr "このファイルは転送中です。しばらくお待ちください"
+
+msgid "transfer.retryStarted"
+msgstr "再試行を開始しました（{count} 回目）: {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "自動再試行 {count}/{limit} 回"
+
+msgid "transfer.retryConflictAsk"
+msgstr "保存先に同名ファイルが既にあります。上書きして再試行しますか？"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ 保存先に同名ファイルあり — 自動再開しました"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "再起動後にキューを再開"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "再起動や再接続の後、まだ開始していなかった転送をキューに戻します。すでに開始した転送は自動で再開しません。"
+
+msgid "notify.queueRestored"
+msgstr "待機中の転送 {n} 件を復元しました"
+
+msgid "file.compareFiles"
+msgstr "ファイルを比較"
+
+msgid "compare.title"
+msgstr "ファイルを比較"
+
+msgid "compare.thisPane"
+msgstr "このペイン"
+
+msgid "compare.peerPane"
+msgstr "もう一方のペイン"
+
+msgid "compare.size"
+msgstr "サイズ"
+
+msgid "compare.modified"
+msgstr "更新日時"
+
+msgid "compare.computing"
+msgstr "内容ダイジェストを計算中…"
+
+msgid "compare.same"
+msgstr "内容は同一です"
+
+msgid "compare.different"
+msgstr "内容が異なります"
+
+msgid "compare.differentBySize"
+msgstr "内容が異なります（サイズ不一致）"
+
+msgid "compare.sizeHint"
+msgstr "サイズが {a} と {b} で異なるため、内容は同一になりません。ダイジェストは計算していません。"
+
+msgid "compare.tooLarge"
+msgstr "ファイルが {size} MB を超えるため、内容は比較していません"
+
+msgid "compare.tooLargeHint"
+msgstr "ファイル単位のダイジェスト上限は {size} MB です（設定で変更可能）。今回はサイズと更新日時のみ比較しました。"
+
+msgid "compare.unavailable"
+msgstr "比較できません（ダイジェストを取得できません）"
+
+msgid "compare.unavailableHint"
+msgstr "少なくとも片側で内容ダイジェストを計算できませんでした。リモートに sha1sum や openssl がない、実行権限がない、またはファイルを読み取れない可能性があります。"
+
+msgid "compare.sameHint"
+msgstr "両側の {algo} ダイジェストは一致しています。"
+
+msgid "compare.endpointUnavailable"
+msgstr "エンドポイントの準備ができていないため比較できません"
+
+msgid "transfer.deleteEntry"
+msgstr "この記録を削除"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "転送中は削除できません"
+
+msgid "transfer.deleteEntryDone"
+msgstr "転送記録を削除しました"
 

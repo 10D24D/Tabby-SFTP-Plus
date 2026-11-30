@@ -842,6 +842,12 @@ msgstr "Tip: Kontroller via fil-listens højreklik-menu"
 msgid "settings.hideNativeBtn"
 msgstr "Skjul nativ SFTP-knap"
 
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Åbn panelet i ny fane som standard"
 
@@ -2079,6 +2085,28 @@ msgstr "Panelgennemsigtighed"
 msgid "settings.panelOpacityHint"
 msgstr "Justér panelens samlede gennemsigtighed. Minimum 50 procent, helt gennemsigtig er ikke tilladt"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Visning af overførselsforløb"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Vis overførselsforløbspanelet nederst som standard"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Om panelet »Igangværende« skal vises nederst (bevarer den traditionelle oplevelse, når det er aktiveret)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Statusindikator for overførselshistorik-knap"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Overførselshistorik-knappen pulserer blåt, når opgaver kører, og lyser grønt i 3 sek. efter fuldførelse"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Åbn overførselshistorik automatisk ved fuldførelse"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Åbner automatisk panelet med overførselshistorik og ruller til den fuldførte opgave, når en overførsel er færdig"
+
 msgid "bookmark.resetSize"
 msgstr "Dobbeltklik for at gendanne standardstørrelse"
 
@@ -2238,4 +2266,148 @@ msgstr "Kollegrænser vises ikke i grupperet visning; fjern grupperingen for at 
 
 msgid "notify.dragCanceled"
 msgstr "Trækket er annulleret; slip blot museknappen"
+
+msgid "settings.changelog"
+msgstr "Ændringslog"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md blev ikke fundet."
+
+msgid "transfer.retry"
+msgstr "Prøv igen"
+
+msgid "transfer.retryNoSession"
+msgstr "Ikke forbundet til serveren, kan ikke prøve igen"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Denne post tilhører forbindelsen \"{name}\", prøv igen i panelet for den forbindelse"
+
+msgid "transfer.totalSpeed"
+msgstr "Samlet hastighed"
+
+msgid "settings.autoReconnect"
+msgstr "Automatisk genopkobling"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Efter en uventet afbrydelse forsøges genopkobling med det valgte interval. Manuel afbrydelse, en vellykket genopkobling eller lukning af panelet stopper det."
+
+msgid "settings.reconnectInterval"
+msgstr "Genopkoblingsinterval (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Automatisk gentagelse ved fejl"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Hvor mange gange en enkelt filoverførsel gentages automatisk efter fejl (0 = ingen). Gentagelsen fortsætter fra afbrydelsespunktet eller starter forfra."
+
+msgid "settings.trafficMode"
+msgstr "Båndbreddeprioritet"
+
+msgid "settings.trafficModeDesc"
+msgstr "Overførsler og mappegennemgang deler én SFTP-forbindelse, så gennemgang kan hakke, når en overførsel mætter linket. Vælg, hvem der får prioritet."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Overførsler først"
+
+msgid "settings.trafficMode.browse"
+msgstr "Gennemgang først"
+
+msgid "settings.trafficMode.smart"
+msgstr "Smart"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Ingen begrænsning af overførselshastigheden; overførsler kører med fuld hastighed (standard før denne indstilling)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Tilføjer en kort pause mellem overførselsblokke, så mappegennemgang forbliver flydende; overførselshastigheden falder en smule."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Viger kun, mens du for nylig har gennemset mapper; fuld hastighed vender tilbage efter et par sekunders inaktivitet."
+
+msgid "transfer.retriedOk"
+msgstr "Genforsøgt"
+
+msgid "transfer.retryInFlight"
+msgstr "Denne fil overføres allerede, vent venligst"
+
+msgid "transfer.retryStarted"
+msgstr "Genforsøg startet (forsøg {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Automatisk genforsøg {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Målfilen findes allerede. Overskriv og prøv igen?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Målet findes allerede — automatisk fortsat"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Fortsæt efter genstart"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Efter en genstart eller genopkobling sættes overførsler, der endnu ikke er startet, tilbage i køen. Allerede startede overførsler genoptages ikke automatisk."
+
+msgid "notify.queueRestored"
+msgstr "{n} ventende overførsler gendannet"
+
+msgid "file.compareFiles"
+msgstr "Sammenlign filer"
+
+msgid "compare.title"
+msgstr "Sammenlign filer"
+
+msgid "compare.thisPane"
+msgstr "Dette panel"
+
+msgid "compare.peerPane"
+msgstr "Andet panel"
+
+msgid "compare.size"
+msgstr "Størrelse"
+
+msgid "compare.modified"
+msgstr "Ændret"
+
+msgid "compare.computing"
+msgstr "Beregner indholdsdigest…"
+
+msgid "compare.same"
+msgstr "Indholdet er identisk"
+
+msgid "compare.different"
+msgstr "Indholdet er forskelligt"
+
+msgid "compare.differentBySize"
+msgstr "Indholdet er forskelligt (størrelserne stemmer ikke)"
+
+msgid "compare.sizeHint"
+msgstr "Størrelserne er {a} og {b}, så indholdet kan ikke være ens. Ingen digest blev beregnet."
+
+msgid "compare.tooLarge"
+msgstr "Filen er større end {size} MB; indholdet blev ikke sammenlignet"
+
+msgid "compare.tooLargeHint"
+msgstr "Grænsen for digest pr. fil er {size} MB (kan ændres i Indstillinger). Kun størrelse og ændringstid blev sammenlignet."
+
+msgid "compare.unavailable"
+msgstr "Kan ikke sammenligne (digest utilgængelig)"
+
+msgid "compare.unavailableHint"
+msgstr "Mindst én side kunne ikke få en digest: den eksterne side har måske ikke sha1sum eller openssl, mangler exec-tilladelse, eller filen kunne ikke læses."
+
+msgid "compare.sameHint"
+msgstr "Begge sider har samme {algo}-digest."
+
+msgid "compare.endpointUnavailable"
+msgstr "Endepunktet er ikke klar; kan ikke sammenligne"
+
+msgid "transfer.deleteEntry"
+msgstr "Slet denne post"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Kan ikke slettes under overførsel"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Overførselslog slettet"
 

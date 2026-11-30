@@ -214,6 +214,8 @@ msgstr "Afgeleë"
 msgid "pane.path"
 msgstr "Pad"
 msgid "pane.up"
+msgstr "Gaan Op"
+
 msgid "pane.editPath"
 msgstr "Wys pad"
 
@@ -229,7 +231,6 @@ msgstr "Nog {n} nie gewys nie"
 msgid "pane.sepMenuTitle"
 msgstr "Wys die subgidels in hierdie gids"
 
-msgstr "Gaan Op"
 msgid "pane.home"
 msgstr "Tuis"
 msgid "pane.go"
@@ -253,6 +254,8 @@ msgstr "Wys rand"
 msgid "view.zebra"
 msgstr "Wys zebra-strepe"
 msgid "pane.hideHidden"
+msgstr "Verskuil Versteekte Lêers"
+
 msgid "view.fullRowSelection"
 msgstr "Kies die hele ry"
 
@@ -268,7 +271,6 @@ msgstr "Volg "Kies die hele ry" totdat jy dit self verander; daarna bly jou keus
 msgid "view.headerBorderFollow"
 msgstr "Volg weer "Kies die hele ry""
 
-msgstr "Verskuil Versteekte Lêers"
 msgid "pane.sortByName"
 msgstr "Sorteer op Naam"
 msgid "pane.sortBySize"
@@ -633,6 +635,8 @@ msgstr "Enkele Paneel"
 msgid "settings.layoutSingleSub"
 msgstr "Slegs afgeleë paneel"
 msgid "settings.toolbarLayout"
+msgstr "Pas Werksbalk aan"
+
 msgid "settings.layoutDefaultHint"
 msgstr "Hierdie is die verstekuitleg. Uitleg wat jy in die paneel se nutsbalk wissel, geld net vir die huidige oortjie."
 
@@ -642,7 +646,6 @@ msgstr "Vee uitleg van {count} oortjie(s) uit"
 msgid "settings.layoutCleared"
 msgstr "{count} oortjie(s) se eie uitleg is uitgevee; hulle volg nou die verstek."
 
-msgstr "Pas Werksbalk aan"
 msgid "settings.customToolbar"
 msgstr "Pas Werksbalk aan"
 msgid "settings.toolbarLayoutHint"
@@ -677,6 +680,12 @@ msgid "settings.tableStyleHint"
 msgstr "Wenk: Beheer via regterklik-kieslys op lêerlys se kop"
 msgid "settings.hideNativeBtn"
 msgstr "Versteek inheemse SFTP-knoppie"
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Maak paneel in nuwe oortjie oop as standaard"
 msgid "settings.singleWorkspaceInstance"
@@ -1891,6 +1900,28 @@ msgstr "Paneel-deursigtigheid"
 msgid "settings.panelOpacityHint"
 msgstr "Pas die algehele deursigtigheid van die paneel aan. Minimum 50 persent, heeltemal deursigtig is nie toegelaat nie"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Vertoning van oordragvordering"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Wys oordragvorderingspaneel aan die onderkant by verstek"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Of die 'Aan die gang'-paneel onderaan gewys moet word (behou die tradisionele ervaring wanneer geaktiveer)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Statusaanwyser vir oordraggeskiedenis-knoppie"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Oordraggeskiedenis-knoppie pulseer blou wanneer take loop en lig groen op vir 3s na voltooiing"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Maak oordraggeskiedenis outomaties oop na voltooiing"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Maak die oordraggeskiedenis-paneel outomaties oop en rol na die voltooide taak wanneer 'n oordrag klaar is"
+
 msgid "bookmark.resetSize"
 msgstr "Dubbelklik om na verstekgrootte te herstel"
 
@@ -2050,4 +2081,148 @@ msgstr "Kolrandjies word nie in die gegroepeerde aansig gewys nie; ontgroepeer o
 
 msgid "notify.dragCanceled"
 msgstr "Sleep is gekanselleer; laat net die muisknop los"
+
+msgid "settings.changelog"
+msgstr "Changelog"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md nie gevind nie."
+
+msgid "transfer.retry"
+msgstr "Probeer weer"
+
+msgid "transfer.retryNoSession"
+msgstr "Nie aan bediener gekoppel nie, kan nie weer probeer nie"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Hierdie rekord behoort aan verbinding \"{name}\", probeer weer in die paneel van daardie verbinding"
+
+msgid "transfer.totalSpeed"
+msgstr "Totale spoed"
+
+msgid "settings.autoReconnect"
+msgstr "Outomaties weer verbind"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Probeer ná 'n onverwagte verbreking met die ingestelde interval weer verbind. Handmatige ontkoppeling, 'n suksesvolle herverbinding of die sluit van die paneel stop dit."
+
+msgid "settings.reconnectInterval"
+msgstr "Herverbindingsinterval (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Outomatiese herprobeer by mislukking"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Hoeveel keer 'n enkele lêeroordrag outomaties herprobeer word ná mislukking (0 = geen). Herprobeer hervat vanaf die breekpunt of begin oor."
+
+msgid "settings.trafficMode"
+msgstr "Bandwydte-prioriteit"
+
+msgid "settings.trafficModeDesc"
+msgstr "Oordragte en gidsblaai deel een SFTP-verbinding; blaai kan traag word wanneer 'n oordrag die skakel versadig. Kies wie voorkeur kry."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Oordragte eerste"
+
+msgid "settings.trafficMode.browse"
+msgstr "Blaai eerste"
+
+msgid "settings.trafficMode.smart"
+msgstr "Slim"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Geen beperking op oordragspoed nie; oordragte loop volspoed (die verstek voor hierdie opsie)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Voeg 'n klein pouse tussen oordragsblokke in sodat gidsblaai vlot bly; oordragspoed daal effens."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Wyk net terwyl jy onlangs geblaai het; volle oordragspoed hervat ná 'n paar sekondes se onaktiwiteit."
+
+msgid "transfer.retriedOk"
+msgstr "Suksesvol herprobeer"
+
+msgid "transfer.retryInFlight"
+msgstr "Hierdie lêer word reeds oorgedra, wag asseblief"
+
+msgid "transfer.retryStarted"
+msgstr "Herprobeer begin (poging {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Outomaties herprobeer {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Die teikenlêer bestaan reeds. Oorskryf en herprobeer?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Teiken bestaan reeds — outomaties voortgesit"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Hervat oordragte ná herbegin"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Ná 'n herbegin of herverbinding word oordragte wat nog nie begin het nie weer in die waglys geplaas. Oordragte wat reeds begin het, word nie outomaties hervat nie."
+
+msgid "notify.queueRestored"
+msgstr "{n} wagende oordrag(te) herstel"
+
+msgid "file.compareFiles"
+msgstr "Vergelyk lêers"
+
+msgid "compare.title"
+msgstr "Vergelyk lêers"
+
+msgid "compare.thisPane"
+msgstr "Hierdie paneel"
+
+msgid "compare.peerPane"
+msgstr "Ander paneel"
+
+msgid "compare.size"
+msgstr "Grootte"
+
+msgid "compare.modified"
+msgstr "Gewysig"
+
+msgid "compare.computing"
+msgstr "Besig om inhoud-samevatting te bereken…"
+
+msgid "compare.same"
+msgstr "Inhoud is identies"
+
+msgid "compare.different"
+msgstr "Inhoud verskil"
+
+msgid "compare.differentBySize"
+msgstr "Inhoud verskil (groottes stem nie ooreen nie)"
+
+msgid "compare.sizeHint"
+msgstr "Groottes is {a} en {b}, dus die inhoud kan nie dieselfde wees nie. Geen samevatting is bereken nie."
+
+msgid "compare.tooLarge"
+msgstr "Lêer is groter as {size} MB; inhoud is nie vergelyk nie"
+
+msgid "compare.tooLargeHint"
+msgstr "Die per-lêer samevattinglimiet is {size} MB (verstelbaar in Instellings). Slegs grootte en gewysigde tyd is vergelyk."
+
+msgid "compare.unavailable"
+msgstr "Kan nie vergelyk nie (samevatting onbeskikbaar)"
+
+msgid "compare.unavailableHint"
+msgstr "Ten minste een kant kon nie van ’n samevatting voorsien word nie: die afgeleë kant het dalk geen sha1sum of openssl nie, geen exec-reg nie, of die lêer kon nie gelees word nie."
+
+msgid "compare.sameHint"
+msgstr "Beide kante het dieselfde {algo}-samevatting."
+
+msgid "compare.endpointUnavailable"
+msgstr "Eindpunt is nie gereed nie; kan nie vergelyk nie"
+
+msgid "transfer.deleteEntry"
+msgstr "Vee hierdie inskrywing uit"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Kan nie verwyder tydens oordrag nie"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Oordraginskrywing verwyder"
 

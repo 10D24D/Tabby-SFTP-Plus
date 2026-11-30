@@ -847,6 +847,12 @@ msgstr "Suggerimento: controlla tramite il menu contestuale dell'header della li
 msgid "settings.hideNativeBtn"
 msgstr "Nascondi pulsante SFTP nativo"
 
+msgid "settings.hideToolbarButton"
+msgstr "Hide SFTP+ toolbar button"
+
+msgid "settings.hideToolbarButtonDesc"
+msgstr "The panel can still be opened with the hotkey; the extra line above the prompt in local terminals is removed too."
+
 msgid "settings.openInNewTab"
 msgstr "Apri il pannello in nuova scheda per impostazione predefinita"
 
@@ -2097,6 +2103,28 @@ msgstr "Opacità del pannello"
 msgid "settings.panelOpacityHint"
 msgstr "Regola l opacità complessiva del pannello. Minimo 50 per cento, la trasparenza totale non è consentita"
 
+
+msgid "settings.transferProgressDisplay"
+msgstr "Visualizzazione del progresso di trasferimento"
+
+msgid "settings.showTransferProgressBar"
+msgstr "Mostra il pannello inferiore del progresso di trasferimento per impostazione predefinita"
+
+msgid "settings.showTransferProgressBarHint"
+msgstr "Se mostrare il pannello «In Corso» in basso (mantiene l'esperienza tradizionale quando attivato)"
+
+msgid "settings.transferLogButtonIndicator"
+msgstr "Indicatore di stato del pulsante del registro di trasferimento"
+
+msgid "settings.transferLogButtonIndicatorHint"
+msgstr "Il pulsante del registro di trasferimento pulsa in blu quando le attività sono in corso e si illumina in verde per 3 s al completamento"
+
+msgid "settings.autoOpenLogOnComplete"
+msgstr "Apri automaticamente il registro di trasferimento al completamento"
+
+msgid "settings.autoOpenLogOnCompleteHint"
+msgstr "Apre automaticamente il pannello del registro di trasferimento e scorre all'attività completata al termine di un trasferimento"
+
 msgid "bookmark.resetSize"
 msgstr "Doppio clic per ripristinare la dimensione"
 
@@ -2256,4 +2284,148 @@ msgstr "I bordi delle colonne sono nascosti nella vista raggruppata; annulla il 
 
 msgid "notify.dragCanceled"
 msgstr "Trascinamento annullato; basta rilasciare il pulsante del mouse"
+
+msgid "settings.changelog"
+msgstr "Registro modifiche"
+
+msgid "settings.changelogNotFound"
+msgstr "CHANGELOG.md non trovato."
+
+msgid "transfer.retry"
+msgstr "Riprova"
+
+msgid "transfer.retryNoSession"
+msgstr "Non connesso al server, impossibile riprovare"
+
+msgid "transfer.retryWrongProfile"
+msgstr "Questo record appartiene alla connessione \"{name}\", riprova nel pannello di quella connessione"
+
+msgid "transfer.totalSpeed"
+msgstr "Velocità totale"
+
+msgid "settings.autoReconnect"
+msgstr "Riconnessione automatica"
+
+msgid "settings.autoReconnectDesc"
+msgstr "Dopo una disconnessione imprevista riprova la connessione all'intervallo impostato. La disconnessione manuale, una riconnessione riuscita o la chiusura del pannello lo interrompono."
+
+msgid "settings.reconnectInterval"
+msgstr "Intervallo di riconnessione (s)"
+
+msgid "settings.transferAutoRetry"
+msgstr "Nuovo tentativo automatico in caso di errore"
+
+msgid "settings.transferAutoRetryDesc"
+msgstr "Quante volte un trasferimento di file viene ritentato automaticamente dopo un errore (0 = nessun tentativo). Il nuovo tentativo riprende dal punto di interruzione o ricomincia."
+
+msgid "settings.trafficMode"
+msgstr "Priorità di banda"
+
+msgid "settings.trafficModeDesc"
+msgstr "Trasferimenti e navigazione delle cartelle condividono una connessione SFTP, quindi la navigazione può rallentare quando un trasferimento satura il collegamento. Scegli chi ha la priorità."
+
+msgid "settings.trafficMode.transfer"
+msgstr "Prima i trasferimenti"
+
+msgid "settings.trafficMode.browse"
+msgstr "Prima la navigazione"
+
+msgid "settings.trafficMode.smart"
+msgstr "Intelligente"
+
+msgid "settings.trafficModeDesc.transfer"
+msgstr "Nessun limite di velocità; i trasferimenti vanno a piena velocità (comportamento predefinito prima di questa opzione)."
+
+msgid "settings.trafficModeDesc.browse"
+msgstr "Aggiunge una breve pausa tra i blocchi di trasferimento per mantenere fluida la navigazione; la velocità di trasferimento cala leggermente."
+
+msgid "settings.trafficModeDesc.smart"
+msgstr "Cede solo durante una navigazione recente; la piena velocità torna dopo qualche secondo di inattività."
+
+msgid "transfer.retriedOk"
+msgstr "Riprovato con successo"
+
+msgid "transfer.retryInFlight"
+msgstr "Questo file è già in fase di trasferimento, attendere"
+
+msgid "transfer.retryStarted"
+msgstr "Nuovo tentativo avviato (tentativo {count}): {name}"
+
+msgid "transfer.autoRetryBadge"
+msgstr "Nuovo tentativo automatico {count}/{limit}"
+
+msgid "transfer.retryConflictAsk"
+msgstr "Il file di destinazione esiste già. Sovrascrivere e riprovare?"
+
+msgid "transfer.autoRetryConflictTag"
+msgstr "⚠ Destinazione esistente — ripresa automatica"
+
+msgid "settings.resumeQueueOnRestart"
+msgstr "Riprendi dopo il riavvio"
+
+msgid "settings.resumeQueueOnRestartDesc"
+msgstr "Dopo un riavvio o una riconnessione, i trasferimenti non ancora avviati tornano in coda. Quelli già avviati non riprendono automaticamente."
+
+msgid "notify.queueRestored"
+msgstr "Trasferimenti in coda ripristinati: {n}"
+
+msgid "file.compareFiles"
+msgstr "Confronta file"
+
+msgid "compare.title"
+msgstr "Confronta file"
+
+msgid "compare.thisPane"
+msgstr "Questo pannello"
+
+msgid "compare.peerPane"
+msgstr "Altro pannello"
+
+msgid "compare.size"
+msgstr "Dimensione"
+
+msgid "compare.modified"
+msgstr "Modificato"
+
+msgid "compare.computing"
+msgstr "Calcolo dell’impronta del contenuto…"
+
+msgid "compare.same"
+msgstr "Il contenuto è identico"
+
+msgid "compare.different"
+msgstr "Il contenuto è diverso"
+
+msgid "compare.differentBySize"
+msgstr "Il contenuto è diverso (dimensioni non corrispondenti)"
+
+msgid "compare.sizeHint"
+msgstr "Le dimensioni sono {a} e {b}, quindi il contenuto non può essere uguale. Nessuna impronta calcolata."
+
+msgid "compare.tooLarge"
+msgstr "Il file supera {size} MB; il contenuto non è stato confrontato"
+
+msgid "compare.tooLargeHint"
+msgstr "Il limite dell’impronta per file è {size} MB (modificabile nelle Impostazioni). Sono stati confrontati solo dimensioni e data di modifica."
+
+msgid "compare.unavailable"
+msgstr "Impossibile confrontare (impronta non disponibile)"
+
+msgid "compare.unavailableHint"
+msgstr "Non è stato possibile calcolare l’impronta del contenuto per almeno un lato: il remoto potrebbe non avere sha1sum o openssl, il permesso di esecuzione, o il file non è leggibile."
+
+msgid "compare.sameHint"
+msgstr "Entrambi i lati hanno la stessa impronta {algo}."
+
+msgid "compare.endpointUnavailable"
+msgstr "Endpoint non pronto; impossibile confrontare"
+
+msgid "transfer.deleteEntry"
+msgstr "Elimina questa voce"
+
+msgid "transfer.deleteEntryDisabled"
+msgstr "Impossibile eliminare durante il trasferimento"
+
+msgid "transfer.deleteEntryDone"
+msgstr "Voce di trasferimento eliminata"
 
