@@ -1,6 +1,6 @@
 {
   "name": "tabby-sftp-plus",
-  "version": "3.2.1",
+  "version": "3.3.0",
   "description": "SFTP+ 美观易用的文件管理插件，支持内置查看/编辑、拖拽操作、书签、路径记忆、传输记录、多语言等。 Beautiful SFTP file manager for Tabby with built-in view/edit, drag-and-drop, bookmarks, transfer logs, and i18n.",
   "keywords": [
     "tabby-plugin",
@@ -10,6 +10,7 @@
     "tabby"
   ],
   "main": "dist/index.js",
+  "changelog": "CHANGELOG.md",
   "scripts": {
     "check-common": "node scripts/check-common-sync.mjs",
     "check-i18n": "node scripts/check-i18n-keys.mjs",
@@ -21,7 +22,8 @@
     "prepublishOnly": "npm run build"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "author": "DD1024z",
   "license": "MIT",
