@@ -15,7 +15,7 @@
  *        内容都完整落盘。
  *   ⚠ 绑定成功时 console 会出现 `[sftp-plus] [SFTP+] …` 的双标记（前者是 Tabby ConsoleLogger
  *   自动加的 scope 名），属预期；log.txt 里只有 `[SFTP+]`。
- *   ★ 2026-11-23：新增独立日志文件 `%APPDATA%/Tabby/sftp-plus.log`，不与其他插件混杂。
+ *   ★ 2026-11-23：新增独立日志文件 `sftp-plus.log`，不与其他插件混杂。
  *     同时保留 Tabby log.txt 输出（向后兼容），但优先使用独立文件。
  * 创建人：DD1024z + Composer
  * 创建时间：2026-07-25
@@ -37,7 +37,7 @@ export interface SftpLoggerLike {
   log(...args: any[]): void
 }
 
-/** ★ 2026-11-23：独立日志文件路径（%APPDATA%/Tabby/sftp-plus.log） */
+/** 独立日志文件路径，按平台选择日志目录 */
 let SFTP_PLUS_LOG_PATH: string | null = null
 /** 独立日志文件的 WriteStream */
 let sftpLogStream: any = null
@@ -51,8 +51,18 @@ function initSftpLogPath(): void {
     const path = require('path')
     const fs = require('fs')
     
-    const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
-    const tabbyDir = path.join(appData, 'Tabby')
+    let tabbyDir: string
+    if (process.platform === 'darwin') {
+      tabbyDir = path.join(os.homedir(), 'Library', 'Logs', 'Tabby')
+    } else if (process.platform === 'win32') {
+      const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
+      tabbyDir = path.join(appData, 'Tabby')
+    } else {
+      // XDG_STATE_HOME 仅在指定绝对路径时有效
+      const state = process.env.XDG_STATE_HOME
+      const base = state && path.isAbsolute(state) ? state : path.join(os.homedir(), '.local', 'state')
+      tabbyDir = path.join(base, 'tabby')
+    }
     SFTP_PLUS_LOG_PATH = path.join(tabbyDir, 'sftp-plus.log')
     
     // 确保目录存在
